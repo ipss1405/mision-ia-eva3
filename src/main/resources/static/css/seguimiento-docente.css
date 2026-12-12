@@ -1,0 +1,48 @@
+body.pagina-seguimiento { background: #0b2530; }
+
+.seguimiento-metricas,
+.seguimiento-habilidades {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 0;
+}
+
+.seguimiento-metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.seguimiento-metricas div, .seguimiento-panel { padding: 12px; }
+.seguimiento-metricas dd { margin: 4px 0 0; color: #9fffea; font-size: 1.35rem; font-weight: 800; }
+.seguimiento-panel { margin-top: 10px; }
+.seguimiento-panel h2 { margin: 0 0 10px; font-size: 1.12rem; }
+.seguimiento-panel h3 { margin: 12px 0 6px; font-size: .95rem; }
+
+.seguimiento-habilidades { list-style: none; }
+.seguimiento-habilidades li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    font-size: .86rem;
+}
+
+.seguimiento-habilidades strong { color: #9fffea; }
+.seguimiento-habilidades progress {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 7px;
+    accent-color: #28d9b4;
+}
+
+.seguimiento-nota, .seguimiento-tabla small { color: #bdd3d4; font-size: .77rem; }
+.pagina-docente .seguimiento-tabla { min-width: 505px; }
+.seguimiento-tabla small { display: block; }
+.seguimiento-tabla th { overflow-wrap: anywhere; }
+.seguimiento-informe { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.seguimiento-informe p, .seguimiento-informe-texto p { margin: 4px 0; font-size: .88rem; overflow-wrap: anywhere; }
+.seguimiento-informe-texto p:empty { min-height: .55rem; }
+
+@media print {
+    body.pagina-seguimiento { display: block; background: white; color: black; }
+    .pagina-seguimiento :is(.docente-lateral, .seguimiento-acciones-impresion) { display: none !important; }
+    .pagina-seguimiento .admin-layout { width: 100%; padding: 0; }
+    .pagina-seguimiento .seguimiento-informe-texto { background: white; color: black; border: 0; }
+    .pagina-seguimiento .seguimiento-informe-texto :is(h2, p) { color: black; }
+}

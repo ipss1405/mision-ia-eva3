@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Páginas personalizadas de error · Misión IA EVA 3</title>
+<style>
+html { color-scheme: dark; }
+body { margin: 2rem auto; width: min(62rem, calc(100% - 2rem)); background: #0b2530; color: #edf7f5; font: 1rem/1.6 system-ui, sans-serif; }
+h1, h2, a { color: #9fffea; }
+code { overflow-wrap: anywhere; color: #ffbf69; }
+</style>
+</head>
+<body>
+<main>
+<h1>Punto 24 · Páginas personalizadas de error</h1>
+<p>Spring Boot selecciona las vistas Thymeleaf 403, 404 y 500 por estado HTTP. La hoja CSS exclusiva utiliza azul petróleo, menta y ámbar. Cada página incluye un enlace a la portada que conserva la sesión existente.</p>
+<h2>Rutas para revisión en una instancia aislada</h2>
+<ul>
+<li><strong>403.</strong> Con sesión de estudiante, abrir <code>/admin/desafios</code>. Una URL fuera de las rutas habilitadas sigue sujeta a la política de denegación por defecto.</li>
+<li><strong>404.</strong> Con sesión docente, abrir <code>/admin/pagina-inexistente</code>. El área administrativa está autorizada para ese rol y el recurso solicitado no existe.</li>
+<li><strong>500.</strong> <code>/admin/fallo-exclusivo-de-prueba</code> se registra solo en <code>InterfacesServiceTest</code>. El servidor de prueba arranca temporalmente en loopback con un puerto dinámico. La prueba confirma el estado y el HTML sin revelar el mensaje interno. Esta ruta no está incluida en la aplicación publicada.</li>
+</ul>
+<p>La validación HTTP se ejecuta con <code>.\mvnw.cmd -o -B "-Dtest=InterfacesServiceTest" test</code> desde EVA 3. Las tres vistas se comprobaron mediante solicitudes HTML en la prueba de integración. Las capturas en navegador quedan pendientes. El 500 se reproduce exclusivamente en la instancia de prueba.</p>
+<p><a href="punto-23-excepciones.html">Punto 23 · Manejo global de excepciones</a></p>
+</main>
+</body>
+</html>

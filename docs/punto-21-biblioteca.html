@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Punto 21 · Biblioteca digital · Misión IA EVA 3</title>
+<style>
+body {font: 1rem/1.55 system-ui,sans-serif;max-width: 52rem;margin: 2rem auto;padding: 0 1rem;color:#0b2530}
+a {color:#145b65} nav {display:flex;flex-wrap:wrap;gap:1rem} code {overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<nav aria-label="Documentación técnica">
+<a href="puntos-13-19-bases-y-ambientes.html">Puntos 13 al 19</a>
+<a href="punto-20-mongodb.html">MongoDB</a>
+<a href="punto-21-biblioteca.html">Biblioteca</a>
+<a href="punto-22-inicializacion.html">Inicialización</a>
+</nav>
+<main>
+<h1>Punto 21 · Biblioteca digital</h1>
+<p>La tarjeta Biblioteca digital del campus enlaza al módulo si su perfil está activo. El estudiante puede entrar desde el primer ingreso. El diagnóstico no condiciona el acceso.</p>
+<h2>Documento y operaciones</h2>
+<p><code>apuntes_estudiante</code> guarda <code>_id</code>, el identificador relacional <code>propietarioId</code>, título, contenido, una de las cinco habilidades, fechas de creación y edición y la fecha opcional de archivo. Archivar y recuperar actualizan el estado del mismo documento.</p>
+<ul>
+<li>Lista paginada de 12 apuntes por página. Búsqueda literal y sin distinción de mayúsculas por título. Filtros por habilidad y estado.</li>
+<li>Alta, consulta, edición, archivado y recuperación. Los títulos y contenidos admiten hasta 120 y 5.000 caracteres. Thymeleaf muestra el contenido como texto.</li>
+<li>Spring Security exige el rol ESTUDIANTE. El servicio deriva el propietario del usuario autenticado. Las consultas por documento y las modificaciones filtran por el identificador y el propietario. Los formularios de modificación usan POST con CSRF.</li>
+<li>El índice compuesto permite acotar las consultas por propietario y estado. Las listas ordenan por fecha de actualización e identificador. La búsqueda por fragmento se evalúa sobre los apuntes del propietario.</li>
+</ul>
+<h2>Pruebas</h2>
+<p>Las pruebas web cubren la tarjeta del campus, roles, CSRF, límites, paginación y escape del contenido. Las pruebas de repositorio verifican los filtros de propietario y búsqueda. En la verificación previa pasaron seis pruebas específicas y una comprobación de arranque sin Biblioteca. La prueba pendiente <code>BibliotecaPersistenciaTest</code> pasó posteriormente con MongoDB Community 8.0.38 local en <code>misionia_biblioteca_test</code>.</p>
+<h2>Ensayo local del 5 de diciembre de 2026</h2>
+<p>Dos estudiantes se registraron e iniciaron sesión con H2 en memoria y accedieron desde el campus sin completar el diagnóstico. El recorrido HTTP comprobó creación, consulta, edición, archivado y recuperación de apuntes persistidos en MongoDB, búsqueda literal, filtros, navegación de 12 resultados a una segunda página, validación del formulario y CSRF. La segunda cuenta no pudo listar, consultar, editar, archivar ni recuperar el apunte ajeno.</p>
+<p>El puerto 8083 correspondió al ensayo con H2 en memoria. Para usar Biblioteca en el modo habitual, sigue la <a href="punto-31-biblioteca-local.html">guía del punto 31</a>. Ese punto acredita el reinicio con H2 y MongoDB aislados, la recuperación del apunte y el rechazo de la identidad discrepante.</p>
+</main>
+</body>
+</html>

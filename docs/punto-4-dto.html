@@ -1,0 +1,1059 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Misión IA EVA 3 · Punto 4 · DTO y transferencia segura de datos</title>
+<style>
+body { margin: 2rem auto; padding: 0 1rem; max-width: 66rem; color: #18212f; background: #f8fafc; font: 1rem/1.55 system-ui, sans-serif; }
+h1, h2 { line-height: 1.2; }
+section { margin-block: 2rem; }
+pre { overflow: auto; padding: 1rem; background: #142033; color: #f3f6fa; border-radius: .4rem; }
+summary { cursor: pointer; font-weight: 650; padding-block: .4rem; }
+table { width: 100%; border-collapse: collapse; background: white; }
+th, td { text-align: left; padding: .6rem; border-bottom: 1px solid #dce3ec; }
+</style>
+</head>
+<body><main>
+<h1>Misión IA EVA 3 · Punto 4 de 36</h1>
+<p>Objetos de transferencia de datos y protección del banco de diagnóstico</p>
+<section>
+<h2>Entidad, DTO y mapeo</h2>
+<p><code>Desafio</code> es la entidad JPA que representa el registro persistido, su identidad y su estado. Un DTO describe los datos que cruzan una frontera de la aplicación. <code>DesafioFormulario</code> es un DTO de entrada con los campos editables y sus validaciones. Es una clase JavaBean para conservar el enlace del formulario y el puntaje inicial de 350. <code>DesafioDocenteVista</code> es un DTO de salida definido como <code>record</code>, con componentes de lectura para el listado y el detalle docente.</p>
+<p>El mapeo copia de forma explícita los campos. Al editar, el controlador recibe el ID de la ruta y el servicio carga el desafío con el bloqueo existente antes de aplicar los campos del formulario. La activación se conserva como operación independiente.</p>
+<pre>Formulario Thymeleaf
+    ↓ DesafioFormulario
+DesafioController → IDesafioService → DesafioServiceImpl
+                                           ↓ mapeo explícito
+                                     Desafio → Repositorio JPA
+
+Repositorio JPA → DesafioServiceImpl → DesafioDocenteVista → Thymeleaf docente
+                          └→ DesafioPublicado → PreguntaDiagnostico → JSON estudiantil</pre>
+</section>
+<section>
+<h2>Validación y navegación del formulario</h2>
+<dl>
+<dt><code>@ModelAttribute</code></dt><dd>Enlaza los campos recibidos al atributo <code>desafio</code> del modelo.</dd>
+<dt><code>@Valid</code></dt><dd>Aplica las validaciones declaradas en el DTO antes de guardar.</dd>
+<dt><code>BindingResult</code></dt><dd>Recoge errores de vinculación, validación y publicación para que Thymeleaf los muestre junto al campo correspondiente.</dd>
+<dt><code>RedirectAttributes</code></dt><dd>Transporta el mensaje temporal de confirmación al listado después de una operación correcta.</dd>
+</dl>
+</section>
+<section>
+<h2>Inventario de tipos</h2>
+<table><thead><tr><th scope="col">Tipo</th><th scope="col">Uso</th></tr></thead><tbody>
+<tr><td><code>DesafioFormulario</code></td><td>Nuevo. Alta, edición y lectura de las ocho misiones iniciales.</td></tr>
+<tr><td><code>DesafioDocenteVista</code></td><td>Nuevo. Listado, detalle y listado de error docente.</td></tr>
+<tr><td><code>DesafioPublicado</code> y <code>Opcion</code></td><td>Reutilizados. Captura de evaluación interna y opciones de las preguntas.</td></tr>
+<tr><td><code>PreguntaDiagnostico</code>, <code>EstadoIntento</code>, <code>Confirmacion</code> y <code>Resultado</code></td><td>Reutilizados. API de diagnóstico y perfil con los contratos JSON existentes.</td></tr>
+<tr><td><code>Estado</code>, <code>Actividad</code> y <code>Retroalimentacion</code> de fortalecimiento</td><td>Reutilizados. Pregunta visible y retroalimentación de la actividad ya respondida.</td></tr>
+<tr><td><code>Registro</code>, <code>ResumenCampus</code> y records docentes</td><td>Reutilizados. Registro, campus, seguimiento e informes.</td></tr>
+</tbody></table>
+</section>
+<section>
+<h2>Archivo de implementación</h2>
+<details><summary>Antes · DesafioController.java</summary><pre><code>package cl.ipss.misionia.controller;
+
+import java.util.Map;
+import java.util.NoSuchElementException;
+
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import cl.ipss.misionia.entity.Desafio;
+import cl.ipss.misionia.entity.Habilidad;
+import cl.ipss.misionia.service.IDesafioService;
+import cl.ipss.misionia.service.PublicacionInvalidaException;
+
+@Controller
+@RequestMapping("/admin/desafios")
+public class DesafioController {
+
+    private static final String LISTA = "admin/desafios/lista";
+    private static final String FORMULARIO = "admin/desafios/formulario";
+    private static final String VOLVER_A_LISTA = "redirect:/admin/desafios";
+    private final IDesafioService service;
+
+    public DesafioController(IDesafioService service) {
+        this.service = service;
+    }
+
+    @InitBinder("desafio")
+    public void limitarCamposEditables(WebDataBinder binder) {
+        binder.setAllowedFields("titulo", "enunciado", "opcionA", "opcionB", "opcionC", "opcionD",
+                "respuestaCorrecta", "habilidadPrincipal", "habilidadSecundaria", "puntajeJuego",
+                "feedbackCorrecto", "feedbackIncorrecto", "publicadoDiagnostico", "ordenDiagnostico", "mensajeNia");
+    }
+
+    @ModelAttribute("habilidades")
+    public Habilidad[] habilidades() {
+        return Habilidad.values();
+    }
+
+    @GetMapping
+    public String listar(Model model) {
+        model.addAttribute("desafios", service.listarTodos());
+        return LISTA;
+    }
+
+    @GetMapping("/nuevo")
+    public String nuevo(Model model) {
+        model.addAttribute("desafio", new Desafio());
+        return FORMULARIO;
+    }
+
+    @GetMapping("/{id}")
+    public String detalle(@PathVariable Long id, Model model) {
+        model.addAttribute("desafio", service.obtener(id));
+        return "admin/desafios/detalle";
+    }
+
+    @PostMapping
+    public String crear(@Valid @ModelAttribute("desafio") Desafio desafio,
+            BindingResult errores, RedirectAttributes redirect) {
+        if (errores.hasErrors()) {
+            return FORMULARIO;
+        }
+        try {
+            service.crear(desafio);
+        } catch (PublicacionInvalidaException ex) {
+            errores.rejectValue(ex.getCampo(), "publicacion.invalida", ex.getMessage());
+            return FORMULARIO;
+        }
+        redirect.addFlashAttribute("mensaje", "Desafío creado correctamente.");
+        return VOLVER_A_LISTA;
+    }
+
+    @GetMapping("/{id}/editar")
+    public String editar(@PathVariable Long id, Model model) {
+        model.addAttribute("desafio", service.obtener(id));
+        model.addAttribute("idEdicion", id);
+        return FORMULARIO;
+    }
+
+    @PostMapping("/{id}")
+    public String actualizar(@PathVariable Long id, @Valid @ModelAttribute("desafio") Desafio desafio,
+            BindingResult errores, Model model, RedirectAttributes redirect) {
+        if (errores.hasErrors()) {
+            service.obtener(id);
+            model.addAttribute("idEdicion", id);
+            return FORMULARIO;
+        }
+        try {
+            service.actualizar(id, desafio);
+        } catch (PublicacionInvalidaException ex) {
+            errores.rejectValue(ex.getCampo(), "publicacion.invalida", ex.getMessage());
+            model.addAttribute("idEdicion", id);
+            return FORMULARIO;
+        }
+        redirect.addFlashAttribute("mensaje", "Cambios guardados correctamente.");
+        return VOLVER_A_LISTA;
+    }
+
+    @PostMapping("/{id}/estado")
+    public String cambiarEstado(@PathVariable Long id, @RequestParam boolean activo, RedirectAttributes redirect) {
+        service.cambiarEstado(id, activo);
+        redirect.addFlashAttribute("mensaje", activo ? "Desafío reactivado." : "Desafío desactivado.");
+        return VOLVER_A_LISTA;
+    }
+
+    @ExceptionHandler(NoSuchElementException.class)
+    public ModelAndView desafioNoEncontrado(NoSuchElementException excepcion) {
+        return new ModelAndView(LISTA, Map.of("error", excepcion.getMessage(), "desafios", service.listarTodos()),
+                HttpStatus.NOT_FOUND);
+    }
+}</code></pre></details><details><summary>Después · DesafioController.java</summary><pre><code>package cl.ipss.misionia.controller;
+
+import java.util.Map;
+import java.util.NoSuchElementException;
+
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.InitBinder;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import cl.ipss.misionia.dto.DesafioFormulario;
+import cl.ipss.misionia.entity.Habilidad;
+import cl.ipss.misionia.service.IDesafioService;
+import cl.ipss.misionia.service.PublicacionInvalidaException;
+
+@Controller
+@RequestMapping("/admin/desafios")
+public class DesafioController {
+
+    private static final String LISTA = "admin/desafios/lista";
+    private static final String FORMULARIO = "admin/desafios/formulario";
+    private static final String VOLVER_A_LISTA = "redirect:/admin/desafios";
+    private final IDesafioService service;
+
+    public DesafioController(IDesafioService service) {
+        this.service = service;
+    }
+
+    @InitBinder("desafio")
+    public void limitarCamposEditables(WebDataBinder binder) {
+        binder.setAllowedFields("titulo", "enunciado", "opcionA", "opcionB", "opcionC", "opcionD",
+                "respuestaCorrecta", "habilidadPrincipal", "habilidadSecundaria", "puntajeJuego",
+                "feedbackCorrecto", "feedbackIncorrecto", "publicadoDiagnostico", "ordenDiagnostico", "mensajeNia");
+    }
+
+    @ModelAttribute("habilidades")
+    public Habilidad[] habilidades() {
+        return Habilidad.values();
+    }
+
+    @GetMapping
+    public String listar(Model model) {
+        model.addAttribute("desafios", service.listarTodos());
+        return LISTA;
+    }
+
+    @GetMapping("/nuevo")
+    public String nuevo(Model model) {
+        model.addAttribute("desafio", new DesafioFormulario());
+        return FORMULARIO;
+    }
+
+    @GetMapping("/{id}")
+    public String detalle(@PathVariable Long id, Model model) {
+        model.addAttribute("desafio", service.obtener(id));
+        return "admin/desafios/detalle";
+    }
+
+    @PostMapping
+    public String crear(@Valid @ModelAttribute("desafio") DesafioFormulario desafio,
+            BindingResult errores, RedirectAttributes redirect) {
+        if (errores.hasErrors()) {
+            return FORMULARIO;
+        }
+        try {
+            service.crear(desafio);
+        } catch (PublicacionInvalidaException ex) {
+            errores.rejectValue(ex.getCampo(), "publicacion.invalida", ex.getMessage());
+            return FORMULARIO;
+        }
+        redirect.addFlashAttribute("mensaje", "Desafío creado correctamente.");
+        return VOLVER_A_LISTA;
+    }
+
+    @GetMapping("/{id}/editar")
+    public String editar(@PathVariable Long id, Model model) {
+        model.addAttribute("desafio", service.formulario(id));
+        model.addAttribute("idEdicion", id);
+        return FORMULARIO;
+    }
+
+    @PostMapping("/{id}")
+    public String actualizar(@PathVariable Long id, @Valid @ModelAttribute("desafio") DesafioFormulario desafio,
+            BindingResult errores, Model model, RedirectAttributes redirect) {
+        if (errores.hasErrors()) {
+            service.obtener(id);
+            model.addAttribute("idEdicion", id);
+            return FORMULARIO;
+        }
+        try {
+            service.actualizar(id, desafio);
+        } catch (PublicacionInvalidaException ex) {
+            errores.rejectValue(ex.getCampo(), "publicacion.invalida", ex.getMessage());
+            model.addAttribute("idEdicion", id);
+            return FORMULARIO;
+        }
+        redirect.addFlashAttribute("mensaje", "Cambios guardados correctamente.");
+        return VOLVER_A_LISTA;
+    }
+
+    @PostMapping("/{id}/estado")
+    public String cambiarEstado(@PathVariable Long id, @RequestParam boolean activo, RedirectAttributes redirect) {
+        service.cambiarEstado(id, activo);
+        redirect.addFlashAttribute("mensaje", activo ? "Desafío reactivado." : "Desafío desactivado.");
+        return VOLVER_A_LISTA;
+    }
+
+    @ExceptionHandler(NoSuchElementException.class)
+    public ModelAndView desafioNoEncontrado(NoSuchElementException excepcion) {
+        return new ModelAndView(LISTA, Map.of("error", excepcion.getMessage(), "desafios", service.listarTodos()),
+                HttpStatus.NOT_FOUND);
+    }
+}</code></pre></details>
+<details><summary>Antes · IDesafioService.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.util.List;
+import cl.ipss.misionia.entity.Desafio;
+
+public interface IDesafioService {
+    List&lt;Desafio&gt; listarTodos();
+
+    List&lt;Desafio&gt; listarActivos();
+
+    List&lt;Desafio&gt; listarDiagnostico();
+
+    Desafio obtener(Long id);
+
+    void crear(Desafio datos);
+
+    void actualizar(Long id, Desafio datos);
+
+    void cambiarEstado(Long id, boolean activo);
+}</code></pre></details><details><summary>Después · IDesafioService.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.util.List;
+
+import cl.ipss.misionia.dto.DesafioDocenteVista;
+import cl.ipss.misionia.dto.DesafioFormulario;
+
+public interface IDesafioService {
+    List&lt;DesafioDocenteVista&gt; listarTodos();
+
+    List&lt;DesafioPublicado&gt; listarDiagnostico();
+
+    DesafioDocenteVista obtener(Long id);
+
+    DesafioFormulario formulario(Long id);
+
+    void crear(DesafioFormulario datos);
+
+    void actualizar(Long id, DesafioFormulario datos);
+
+    void cambiarEstado(Long id, boolean activo);
+}</code></pre></details>
+<details><summary>Antes · DesafioServiceImpl.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.sql.SQLException;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Optional;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import cl.ipss.misionia.entity.Desafio;
+import cl.ipss.misionia.repository.DesafioRepository;
+
+@Service
+@Transactional(readOnly = true)
+public class DesafioServiceImpl implements IDesafioService {
+
+    private final DesafioRepository repository;
+
+    public DesafioServiceImpl(DesafioRepository repository) {
+        this.repository = repository;
+    }
+
+    @Override
+    public List&lt;Desafio&gt; listarTodos() {
+        return repository.findAllByOrderByIdAsc();
+    }
+
+    @Override
+    public List&lt;Desafio&gt; listarActivos() {
+        return repository.findAllByActivoTrueOrderByIdAsc();
+    }
+
+    @Override
+    public List&lt;Desafio&gt; listarDiagnostico() {
+        return repository.findAllByActivoTrueAndPublicadoDiagnosticoTrueOrderByOrdenDiagnosticoAsc();
+    }
+
+    @Override
+    public Desafio obtener(Long id) {
+        return exigirDesafio(id, repository.findById(id));
+    }
+
+    @Override
+    @Transactional
+    public void crear(Desafio datos) {
+        datos.setActivo(true);
+        aplicarPublicacion(datos, datos);
+        guardar(datos);
+    }
+
+    @Override
+    @Transactional
+    public void actualizar(Long id, Desafio datos) {
+        Desafio desafio = exigirDesafio(id, repository.findOneById(id));
+        aplicarPublicacion(desafio, datos);
+        desafio.setTitulo(datos.getTitulo());
+        desafio.setEnunciado(datos.getEnunciado());
+        desafio.setOpcionA(datos.getOpcionA());
+        desafio.setOpcionB(datos.getOpcionB());
+        desafio.setOpcionC(datos.getOpcionC());
+        desafio.setOpcionD(datos.getOpcionD());
+        desafio.setRespuestaCorrecta(datos.getRespuestaCorrecta());
+        desafio.setHabilidadPrincipal(datos.getHabilidadPrincipal());
+        desafio.setHabilidadSecundaria(datos.getHabilidadSecundaria());
+        desafio.setPuntajeJuego(datos.getPuntajeJuego());
+        desafio.setFeedbackCorrecto(datos.getFeedbackCorrecto());
+        desafio.setFeedbackIncorrecto(datos.getFeedbackIncorrecto());
+        guardar(desafio);
+    }
+
+    @Override
+    @Transactional
+    public void cambiarEstado(Long id, boolean activo) {
+        Desafio desafio = exigirDesafio(id, repository.findOneById(id));
+        desafio.setActivo(activo);
+    }
+
+    private void aplicarPublicacion(Desafio desafio, Desafio datos) {
+        boolean publicar = datos.isPublicadoDiagnostico();
+        Integer orden = datos.getOrdenDiagnostico();
+        if (publicar) {
+            if (orden == null || orden &lt; 1) {
+                throw new PublicacionInvalidaException("ordenDiagnostico", "Asigna una posición positiva para publicar.");
+            }
+            if (repository.findByOrdenDiagnostico(orden).stream().anyMatch(otro -&gt; !Objects.equals(otro.getId(), desafio.getId()))) {
+                throw ordenOcupado();
+            }
+            if (!Integer.valueOf(350).equals(datos.getPuntajeJuego())) {
+                throw new PublicacionInvalidaException("puntajeJuego", "Cada desafío publicado otorga 350 puntos.");
+            }
+            if (orden == 5 &amp;&amp; (sinTexto(datos.getOpcionC()) || sinTexto(datos.getOpcionD()))) {
+                throw new PublicacionInvalidaException("ordenDiagnostico", "La misión 5 requiere cuatro fragmentos.");
+            }
+            if (orden == 6 &amp;&amp; (!contieneBloque(datos.getEnunciado(), "Texto original:") ||
+                    !contieneBloque(datos.getEnunciado(), "Resumen de IA:"))) {
+                throw new PublicacionInvalidaException("enunciado",
+                        "La misión 6 debe incluir los párrafos «Texto original:» y «Resumen de IA:», ambos con texto.");
+            }
+        }
+        desafio.setPublicadoDiagnostico(publicar);
+        desafio.setOrdenDiagnostico(publicar ? orden : null);
+        desafio.setMensajeNia(datos.getMensajeNia());
+    }
+
+    private boolean contieneBloque(String enunciado, String prefijo) {
+        for (String parrafo : enunciado.strip().split("\\R(?:[ \\t]*\\R)+")) {
+            String texto = parrafo.strip();
+            if (texto.startsWith(prefijo) &amp;&amp; !texto.substring(prefijo.length()).isBlank()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean sinTexto(String texto) {
+        return texto == null || texto.isBlank();
+    }
+
+    private void guardar(Desafio desafio) {
+        try {
+            repository.saveAndFlush(desafio);
+        } catch (DataIntegrityViolationException ex) {
+            if (ex.getMostSpecificCause() instanceof SQLException sql &amp;&amp; "23505".equals(sql.getSQLState())) {
+                throw ordenOcupado();
+            }
+            throw ex;
+        }
+    }
+
+    private PublicacionInvalidaException ordenOcupado() {
+        return new PublicacionInvalidaException("ordenDiagnostico", "Ya hay un desafío publicado en esa posición.");
+    }
+
+    private Desafio exigirDesafio(Long id, Optional&lt;Desafio&gt; resultado) {
+        return resultado.orElseThrow(() -&gt; new NoSuchElementException("No se encontró el desafío #" + id + "."));
+    }
+}</code></pre></details><details><summary>Después · DesafioServiceImpl.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.sql.SQLException;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Optional;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import cl.ipss.misionia.dto.DesafioDocenteVista;
+import cl.ipss.misionia.dto.DesafioFormulario;
+import cl.ipss.misionia.entity.Desafio;
+import cl.ipss.misionia.repository.DesafioRepository;
+
+@Service
+@Transactional(readOnly = true)
+public class DesafioServiceImpl implements IDesafioService {
+
+    private final DesafioRepository repository;
+
+    public DesafioServiceImpl(DesafioRepository repository) {
+        this.repository = repository;
+    }
+
+    @Override
+    public List&lt;DesafioDocenteVista&gt; listarTodos() {
+        return repository.findAllByOrderByIdAsc().stream().map(DesafioServiceImpl::vistaDocente).toList();
+    }
+
+    @Override
+    public List&lt;DesafioPublicado&gt; listarDiagnostico() {
+        return repository.findAllByActivoTrueAndPublicadoDiagnosticoTrueOrderByOrdenDiagnosticoAsc().stream()
+                .map(DesafioPublicado::desde).toList();
+    }
+
+    @Override
+    public DesafioDocenteVista obtener(Long id) {
+        return vistaDocente(exigirDesafio(id, repository.findById(id)));
+    }
+
+    @Override
+    public DesafioFormulario formulario(Long id) {
+        var desafio = exigirDesafio(id, repository.findById(id));
+        var datos = new DesafioFormulario();
+        datos.setTitulo(desafio.getTitulo());
+        datos.setEnunciado(desafio.getEnunciado());
+        datos.setOpcionA(desafio.getOpcionA());
+        datos.setOpcionB(desafio.getOpcionB());
+        datos.setOpcionC(desafio.getOpcionC());
+        datos.setOpcionD(desafio.getOpcionD());
+        datos.setRespuestaCorrecta(desafio.getRespuestaCorrecta());
+        datos.setHabilidadPrincipal(desafio.getHabilidadPrincipal());
+        datos.setHabilidadSecundaria(desafio.getHabilidadSecundaria());
+        datos.setPuntajeJuego(desafio.getPuntajeJuego());
+        datos.setFeedbackCorrecto(desafio.getFeedbackCorrecto());
+        datos.setFeedbackIncorrecto(desafio.getFeedbackIncorrecto());
+        datos.setPublicadoDiagnostico(desafio.isPublicadoDiagnostico());
+        datos.setOrdenDiagnostico(desafio.getOrdenDiagnostico());
+        datos.setMensajeNia(desafio.getMensajeNia());
+        return datos;
+    }
+
+    @Override
+    @Transactional
+    public void crear(DesafioFormulario datos) {
+        aplicarYGuardar(new Desafio(), datos);
+    }
+
+    @Override
+    @Transactional
+    public void actualizar(Long id, DesafioFormulario datos) {
+        Desafio desafio = exigirDesafio(id, repository.findOneById(id));
+        aplicarYGuardar(desafio, datos);
+    }
+
+    private void aplicarYGuardar(Desafio desafio, DesafioFormulario datos) {
+        aplicarPublicacion(desafio, datos);
+        desafio.setTitulo(datos.getTitulo());
+        desafio.setEnunciado(datos.getEnunciado());
+        desafio.setOpcionA(datos.getOpcionA());
+        desafio.setOpcionB(datos.getOpcionB());
+        desafio.setOpcionC(datos.getOpcionC());
+        desafio.setOpcionD(datos.getOpcionD());
+        desafio.setRespuestaCorrecta(datos.getRespuestaCorrecta());
+        desafio.setHabilidadPrincipal(datos.getHabilidadPrincipal());
+        desafio.setHabilidadSecundaria(datos.getHabilidadSecundaria());
+        desafio.setPuntajeJuego(datos.getPuntajeJuego());
+        desafio.setFeedbackCorrecto(datos.getFeedbackCorrecto());
+        desafio.setFeedbackIncorrecto(datos.getFeedbackIncorrecto());
+        guardar(desafio);
+    }
+
+    @Override
+    @Transactional
+    public void cambiarEstado(Long id, boolean activo) {
+        Desafio desafio = exigirDesafio(id, repository.findOneById(id));
+        desafio.setActivo(activo);
+    }
+
+    private static DesafioDocenteVista vistaDocente(Desafio desafio) {
+        return new DesafioDocenteVista(desafio.getId(), desafio.getTitulo(), desafio.getEnunciado(),
+                desafio.getOpcionA(), desafio.getOpcionB(), desafio.getOpcionC(), desafio.getOpcionD(),
+                desafio.getRespuestaCorrecta(), desafio.getHabilidadPrincipal(), desafio.getHabilidadSecundaria(),
+                desafio.getPuntajeJuego(), desafio.getFeedbackCorrecto(), desafio.getFeedbackIncorrecto(),
+                desafio.isActivo(), desafio.isPublicadoDiagnostico(), desafio.getOrdenDiagnostico(),
+                desafio.getMensajeNia());
+    }
+
+    private void aplicarPublicacion(Desafio desafio, DesafioFormulario datos) {
+        boolean publicar = datos.isPublicadoDiagnostico();
+        Integer orden = datos.getOrdenDiagnostico();
+        if (publicar) {
+            if (orden == null || orden &lt; 1) {
+                throw new PublicacionInvalidaException("ordenDiagnostico", "Asigna una posición positiva para publicar.");
+            }
+            if (repository.findByOrdenDiagnostico(orden).stream().anyMatch(otro -&gt; !Objects.equals(otro.getId(), desafio.getId()))) {
+                throw ordenOcupado();
+            }
+            if (!Integer.valueOf(350).equals(datos.getPuntajeJuego())) {
+                throw new PublicacionInvalidaException("puntajeJuego", "Cada desafío publicado otorga 350 puntos.");
+            }
+            if (orden == 5 &amp;&amp; (sinTexto(datos.getOpcionC()) || sinTexto(datos.getOpcionD()))) {
+                throw new PublicacionInvalidaException("ordenDiagnostico", "La misión 5 requiere cuatro fragmentos.");
+            }
+            if (orden == 6 &amp;&amp; (!contieneBloque(datos.getEnunciado(), "Texto original:") ||
+                    !contieneBloque(datos.getEnunciado(), "Resumen de IA:"))) {
+                throw new PublicacionInvalidaException("enunciado",
+                        "La misión 6 debe incluir los párrafos «Texto original:» y «Resumen de IA:», ambos con texto.");
+            }
+        }
+        desafio.setPublicadoDiagnostico(publicar);
+        desafio.setOrdenDiagnostico(publicar ? orden : null);
+        desafio.setMensajeNia(datos.getMensajeNia());
+    }
+
+    private boolean contieneBloque(String enunciado, String prefijo) {
+        for (String parrafo : enunciado.strip().split("\\R(?:[ \\t]*\\R)+")) {
+            String texto = parrafo.strip();
+            if (texto.startsWith(prefijo) &amp;&amp; !texto.substring(prefijo.length()).isBlank()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean sinTexto(String texto) {
+        return texto == null || texto.isBlank();
+    }
+
+    private void guardar(Desafio desafio) {
+        try {
+            repository.saveAndFlush(desafio);
+        } catch (DataIntegrityViolationException ex) {
+            if (ex.getMostSpecificCause() instanceof SQLException sql &amp;&amp; "23505".equals(sql.getSQLState())) {
+                throw ordenOcupado();
+            }
+            throw ex;
+        }
+    }
+
+    private PublicacionInvalidaException ordenOcupado() {
+        return new PublicacionInvalidaException("ordenDiagnostico", "Ya hay un desafío publicado en esa posición.");
+    }
+
+    private Desafio exigirDesafio(Long id, Optional&lt;Desafio&gt; resultado) {
+        return resultado.orElseThrow(() -&gt; new NoSuchElementException("No se encontró el desafío #" + id + "."));
+    }
+}</code></pre></details>
+<details><summary>Antes · InicioLocalConfig.java</summary><pre><code>package cl.ipss.misionia.config;
+
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.IntStream;
+
+import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationListener;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.Environment;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import cl.ipss.misionia.entity.Desafio;
+import cl.ipss.misionia.service.IBancoFortalecimiento;
+import cl.ipss.misionia.service.IDesafioService;
+import cl.ipss.misionia.service.PoliticaClave;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
+@Configuration(proxyBeanMethods = false)
+class InicioLocalConfig {
+    @Bean
+    @Profile({"demo-local", "preparar-demo"})
+    static BeanFactoryPostProcessor validarConfiguracionLocal(Environment entorno) {
+        return factory -&gt; {
+            if (!"never".equalsIgnoreCase(entorno.getProperty("spring.sql.init.mode"))) {
+                throw new IllegalStateException("Los perfiles locales requieren spring.sql.init.mode=never.");
+            }
+            boolean preparar = entorno.matchesProfiles("preparar-demo");
+            if (preparar &amp;&amp; entorno.matchesProfiles("demo-local")) {
+                throw new IllegalStateException("Usa un solo perfil local a la vez.");
+            }
+            String esquema = preparar ? "update" : "validate";
+            if (!esquema.equalsIgnoreCase(entorno.getProperty("spring.jpa.hibernate.ddl-auto"))) {
+                throw new IllegalStateException("Este perfil local requiere ddl-auto=" + esquema + ".");
+            }
+            if (preparar) {
+                if (!"jdbc:h2:file:./data/misionia".equals(entorno.getProperty("spring.datasource.url"))
+                        || !Files.notExists(Path.of("data", "misionia.mv.db"), LinkOption.NOFOLLOW_LINKS)) {
+                    throw new IllegalStateException("La preparación requiere que data/misionia.mv.db aún no exista.");
+                }
+                if (entorno.getProperty("MISIONIA_DOCENTE_CORREO", "").isBlank()
+                        || !PoliticaClave.esValida(entorno.getProperty("MISIONIA_DOCENTE_CLAVE", ""))) {
+                    throw new IllegalStateException("Configura las credenciales privadas del docente inicial.");
+                }
+            }
+        };
+    }
+
+    @Bean
+    @Profile("!demo-local")
+    ApplicationListener&lt;ApplicationReadyEvent&gt; importarFortalecimiento(IBancoFortalecimiento banco) {
+        return evento -&gt; banco.importarBancoInicial();
+    }
+
+    @Bean
+    @Profile("preparar-demo")
+    ApplicationRunner prepararDiagnostico(IDesafioService desafios, ObjectMapper json,
+            PlatformTransactionManager transacciones) {
+        return args -&gt; {
+            List&lt;Desafio&gt; inicial;
+            try (var archivo = new ClassPathResource("diagnostico/banco-inicial.json").getInputStream()) {
+                inicial = json.readValue(archivo, new TypeReference&lt;&gt;() {});
+            }
+            if (!inicial.stream().map(Desafio::getOrdenDiagnostico).toList()
+                    .equals(IntStream.rangeClosed(1, 8).boxed().toList())) {
+                throw new IllegalStateException("El banco inicial debe contener las ocho misiones en orden.");
+            }
+            new TransactionTemplate(transacciones).executeWithoutResult(estado -&gt; {
+                if (!desafios.listarTodos().isEmpty()) {
+                    throw new IllegalStateException("La preparación solo admite un banco de desafíos vacío.");
+                }
+                inicial.forEach(desafios::crear);
+            });
+        };
+    }
+}</code></pre></details><details><summary>Después · InicioLocalConfig.java</summary><pre><code>package cl.ipss.misionia.config;
+
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.IntStream;
+
+import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationListener;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.Environment;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import cl.ipss.misionia.dto.DesafioFormulario;
+import cl.ipss.misionia.service.IBancoFortalecimiento;
+import cl.ipss.misionia.service.IDesafioService;
+import cl.ipss.misionia.service.PoliticaClave;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
+@Configuration(proxyBeanMethods = false)
+class InicioLocalConfig {
+    @Bean
+    @Profile({"demo-local", "preparar-demo"})
+    static BeanFactoryPostProcessor validarConfiguracionLocal(Environment entorno) {
+        return factory -&gt; {
+            if (!"never".equalsIgnoreCase(entorno.getProperty("spring.sql.init.mode"))) {
+                throw new IllegalStateException("Los perfiles locales requieren spring.sql.init.mode=never.");
+            }
+            boolean preparar = entorno.matchesProfiles("preparar-demo");
+            if (preparar &amp;&amp; entorno.matchesProfiles("demo-local")) {
+                throw new IllegalStateException("Usa un solo perfil local a la vez.");
+            }
+            String esquema = preparar ? "update" : "validate";
+            if (!esquema.equalsIgnoreCase(entorno.getProperty("spring.jpa.hibernate.ddl-auto"))) {
+                throw new IllegalStateException("Este perfil local requiere ddl-auto=" + esquema + ".");
+            }
+            if (preparar) {
+                if (!"jdbc:h2:file:./data/misionia".equals(entorno.getProperty("spring.datasource.url"))
+                        || !Files.notExists(Path.of("data", "misionia.mv.db"), LinkOption.NOFOLLOW_LINKS)) {
+                    throw new IllegalStateException("La preparación requiere que data/misionia.mv.db aún no exista.");
+                }
+                if (entorno.getProperty("MISIONIA_DOCENTE_CORREO", "").isBlank()
+                        || !PoliticaClave.esValida(entorno.getProperty("MISIONIA_DOCENTE_CLAVE", ""))) {
+                    throw new IllegalStateException("Configura las credenciales privadas del docente inicial.");
+                }
+            }
+        };
+    }
+
+    @Bean
+    @Profile("!demo-local")
+    ApplicationListener&lt;ApplicationReadyEvent&gt; importarFortalecimiento(IBancoFortalecimiento banco) {
+        return evento -&gt; banco.importarBancoInicial();
+    }
+
+    @Bean
+    @Profile("preparar-demo")
+    ApplicationRunner prepararDiagnostico(IDesafioService desafios, ObjectMapper json,
+            PlatformTransactionManager transacciones) {
+        return args -&gt; {
+            List&lt;DesafioFormulario&gt; inicial;
+            try (var archivo = new ClassPathResource("diagnostico/banco-inicial.json").getInputStream()) {
+                inicial = json.readValue(archivo, new TypeReference&lt;&gt;() {});
+            }
+            if (!inicial.stream().map(DesafioFormulario::getOrdenDiagnostico).toList()
+                    .equals(IntStream.rangeClosed(1, 8).boxed().toList())) {
+                throw new IllegalStateException("El banco inicial debe contener las ocho misiones en orden.");
+            }
+            new TransactionTemplate(transacciones).executeWithoutResult(estado -&gt; {
+                if (!desafios.listarTodos().isEmpty()) {
+                    throw new IllegalStateException("La preparación solo admite un banco de desafíos vacío.");
+                }
+                inicial.forEach(desafios::crear);
+            });
+        };
+    }
+}</code></pre></details>
+<details><summary>Nuevo · DesafioFormulario.java</summary><pre><code>package cl.ipss.misionia.dto;
+
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+import cl.ipss.misionia.entity.Habilidad;
+
+public class DesafioFormulario {
+    @NotBlank(message = "Ingresa un título.")
+    @Size(max = 160)
+    private String titulo;
+
+    @NotBlank(message = "Ingresa el enunciado.")
+    @Size(max = 5000)
+    private String enunciado;
+
+    @NotBlank(message = "Ingresa el texto de la opción A.")
+    @Size(max = 1000)
+    private String opcionA;
+
+    @NotBlank(message = "Ingresa el texto de la opción B.")
+    @Size(max = 1000)
+    private String opcionB;
+
+    @Size(max = 1000)
+    private String opcionC;
+
+    @Size(max = 1000)
+    private String opcionD;
+
+    @NotBlank(message = "Selecciona la alternativa correcta.")
+    @Pattern(regexp = "[A-D]", message = "Selecciona A, B, C o D.")
+    private String respuestaCorrecta;
+
+    @NotNull(message = "Selecciona la habilidad principal.")
+    private Habilidad habilidadPrincipal;
+
+    private Habilidad habilidadSecundaria;
+
+    @NotNull(message = "Ingresa el puntaje.")
+    @Positive(message = "El puntaje debe ser mayor que cero.")
+    private Integer puntajeJuego = 350;
+
+    @Size(max = 2000)
+    private String feedbackCorrecto;
+
+    @Size(max = 2000)
+    private String feedbackIncorrecto;
+
+    private Boolean publicadoDiagnostico = false;
+
+    @Min(value = 1, message = "El orden debe ser un entero positivo.")
+    private Integer ordenDiagnostico;
+
+    @Size(max = 500)
+    private String mensajeNia;
+
+    public boolean isPublicadoDiagnostico() {
+        return Boolean.TRUE.equals(publicadoDiagnostico);
+    }
+
+    public void setPublicadoDiagnostico(boolean publicadoDiagnostico) {
+        this.publicadoDiagnostico = publicadoDiagnostico;
+    }
+
+    public Integer getOrdenDiagnostico() {
+        return ordenDiagnostico;
+    }
+
+    public void setOrdenDiagnostico(Integer ordenDiagnostico) {
+        this.ordenDiagnostico = ordenDiagnostico;
+    }
+
+    public String getMensajeNia() {
+        return mensajeNia;
+    }
+
+    public void setMensajeNia(String mensajeNia) {
+        this.mensajeNia = mensajeNia;
+    }
+
+    @AssertTrue(message = "La alternativa correcta debe tener texto.")
+    public boolean isRespuestaDisponible() {
+        if ("C".equals(respuestaCorrecta)) {
+            return opcionC != null &amp;&amp; !opcionC.isBlank();
+        }
+        if ("D".equals(respuestaCorrecta)) {
+            return opcionD != null &amp;&amp; !opcionD.isBlank();
+        }
+        return true;
+    }
+
+    public String getTitulo() {
+        return titulo;
+    }
+
+    public void setTitulo(String titulo) {
+        this.titulo = titulo;
+    }
+
+    public String getEnunciado() {
+        return enunciado;
+    }
+
+    public void setEnunciado(String enunciado) {
+        this.enunciado = enunciado;
+    }
+
+    public String getOpcionA() {
+        return opcionA;
+    }
+
+    public void setOpcionA(String opcionA) {
+        this.opcionA = opcionA;
+    }
+
+    public String getOpcionB() {
+        return opcionB;
+    }
+
+    public void setOpcionB(String opcionB) {
+        this.opcionB = opcionB;
+    }
+
+    public String getOpcionC() {
+        return opcionC;
+    }
+
+    public void setOpcionC(String opcionC) {
+        this.opcionC = opcionC;
+    }
+
+    public String getOpcionD() {
+        return opcionD;
+    }
+
+    public void setOpcionD(String opcionD) {
+        this.opcionD = opcionD;
+    }
+
+    public String getRespuestaCorrecta() {
+        return respuestaCorrecta;
+    }
+
+    public void setRespuestaCorrecta(String respuestaCorrecta) {
+        this.respuestaCorrecta = respuestaCorrecta;
+    }
+
+    public Habilidad getHabilidadPrincipal() {
+        return habilidadPrincipal;
+    }
+
+    public void setHabilidadPrincipal(Habilidad habilidadPrincipal) {
+        this.habilidadPrincipal = habilidadPrincipal;
+    }
+
+    public Habilidad getHabilidadSecundaria() {
+        return habilidadSecundaria;
+    }
+
+    public void setHabilidadSecundaria(Habilidad habilidadSecundaria) {
+        this.habilidadSecundaria = habilidadSecundaria;
+    }
+
+    public Integer getPuntajeJuego() {
+        return puntajeJuego;
+    }
+
+    public void setPuntajeJuego(Integer puntajeJuego) {
+        this.puntajeJuego = puntajeJuego;
+    }
+
+    public String getFeedbackCorrecto() {
+        return feedbackCorrecto;
+    }
+
+    public void setFeedbackCorrecto(String feedbackCorrecto) {
+        this.feedbackCorrecto = feedbackCorrecto;
+    }
+
+    public String getFeedbackIncorrecto() {
+        return feedbackIncorrecto;
+    }
+
+    public void setFeedbackIncorrecto(String feedbackIncorrecto) {
+        this.feedbackIncorrecto = feedbackIncorrecto;
+    }
+
+}</code></pre></details>
+<details><summary>Nuevo · DesafioDocenteVista.java</summary><pre><code>package cl.ipss.misionia.dto;
+
+import cl.ipss.misionia.entity.Habilidad;
+
+public record DesafioDocenteVista(Long id, String titulo, String enunciado,
+        String opcionA, String opcionB, String opcionC, String opcionD, String respuestaCorrecta,
+        Habilidad habilidadPrincipal, Habilidad habilidadSecundaria, Integer puntajeJuego,
+        String feedbackCorrecto, String feedbackIncorrecto, boolean activo, boolean publicadoDiagnostico,
+        Integer ordenDiagnostico, String mensajeNia) {}</code></pre></details>
+</section>
+<section>
+<h2>Relación con la rúbrica</h2>
+<table><thead><tr><th scope="col">Aspecto</th><th scope="col">Evidencia</th></tr></thead><tbody>
+<tr><td>Estructura y organización</td><td>Tipos de entrada y salida separados de JPA. Los controladores usan la interfaz de servicio.</td></tr>
+<tr><td>Validaciones</td><td>Bean Validation y errores de publicación con los mensajes y campos anteriores.</td></tr>
+<tr><td>Integridad de datos</td><td>ID de ruta, estado independiente, bloqueo en edición, orden y puntaje vigentes y capturas históricas preservadas.</td></tr>
+</tbody></table>
+<p>La relación se presenta según los aspectos indicados para el punto 4.</p>
+</section>
+<section>
+<h2>Pruebas de la etapa</h2>
+<p><strong>21 pruebas de referencia y 25 en la suite final, todas aprobadas.</strong> Las cuatro nuevas verifican alta y edición con DTO, campos ajenos al formulario, modelos docentes, errores, orden, las ocho misiones iniciales y los campos JSON con protección de soluciones y hashes. La prueba de seguridad existente edita el banco mediante el nuevo DTO y confirma que el intento anterior sigue evaluándose con su captura original.</p>
+<details><summary>Resultados de referencia</summary><pre><code>[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 21.95 s -- in cl.ipss.misionia.MisionIaApplicationTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.614 s -- in cl.ipss.misionia.service.BancoFortalecimientoTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.943 s -- in cl.ipss.misionia.service.CampusServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.959 s -- in cl.ipss.misionia.service.FortalecimientoServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.858 s -- in cl.ipss.misionia.service.InterfacesServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.549 s -- in cl.ipss.misionia.service.SeguridadDiagnosticoTest
+[INFO] Tests run: 21, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS</code></pre></details>
+<details><summary>Resultados de la suite final</summary><pre><code>[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.35 s -- in cl.ipss.misionia.MisionIaApplicationTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.282 s -- in cl.ipss.misionia.service.BancoFortalecimientoTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.679 s -- in cl.ipss.misionia.service.CampusServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.870 s -- in cl.ipss.misionia.service.DesafioDtoTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.037 s -- in cl.ipss.misionia.service.FortalecimientoServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.397 s -- in cl.ipss.misionia.service.InterfacesServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.192 s -- in cl.ipss.misionia.service.SeguridadDiagnosticoTest
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS</code></pre></details>
+<p>El perfil <code>preparar-demo</code> se adaptó al formulario DTO. Su recurso se deserializó en una prueba y se verificaron las ocho misiones, sin ejecutar el perfil sobre las bases existentes. La instancia del puerto 8081 usa <code>demo-local</code> y la H2 aislada del diagnóstico.</p>
+</section>
+</main></body></html>

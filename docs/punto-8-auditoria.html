@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Misión IA EVA 3 · Punto 8 · Auditoría automática</title>
+<style>
+body { margin: 2rem auto; padding: 0 1rem; max-width: 66rem; color: #18212f; background: #f8fafc; font: 1rem/1.55 system-ui, sans-serif; }
+h1, h2 { line-height: 1.2; } section { margin-block: 2rem; }
+pre { overflow: auto; padding: 1rem; background: #142033; color: #f3f6fa; border-radius: .4rem; }
+summary { cursor: pointer; font-weight: 650; padding-block: .4rem; }
+table { width: 100%; border-collapse: collapse; background: white; }
+th, td { text-align: left; padding: .55rem; border-bottom: 1px solid #dce3ec; }
+</style></head><body><main><h1>Misión IA EVA 3 · Punto 8 · Auditoría automática</h1>
+<section>
+<h2>Metadatos e historial de cambios</h2>
+<p><code>@EnableJpaAuditing</code> activa la captura de metadatos. <code>AuditorAware&lt;Usuario&gt;</code> entrega el docente que el servicio resolvió desde Spring Security y cuyo rol comprobó en la base. <code>AuditingEntityListener</code> completa <code>@CreatedBy</code> y <code>@CreatedDate</code> de cada evento de <code>RegistroAuditoria</code>. Los bancos determinan qué recurso cambió, qué operación ocurrió y qué nombres de campos se registran.</p>
+<pre>Sesión docente → verificar cuenta y rol persistido
+    → validar y bloquear el objeto según las reglas del banco
+    → comparar el cambio efectivo
+        ├── sin cambios → sin evento
+        └── con cambios → guardar el cambio y RegistroAuditoria
+                            └── listener completa actor y fecha
+    → confirmar o revertir ambas escrituras</pre>
+</section>
+<section>
+<h2>Detección, atomicidad y trazabilidad</h2>
+<p>Los desafíos comparan el estado anterior con los valores efectivos después de aplicar la publicación. Las actividades comparan la estructura del ejercicio validado y normalizado. Una edición equivalente y las transiciones de estado repetidas quedan sin evento. Las altas de objetos distintos generan sus respectivos eventos.</p>
+<p>El escritor exige una transacción activa y mantiene el actor disponible hasta completar el guardado y el <code>flush</code>. Al salir limpia o restaura ese contexto. Un rollback revierte el cambio y el evento juntos. El historial conserva nombres de campos, no sus valores. La inicialización de los bancos tiene rutas internas propias y queda fuera del registro docente.</p>
+<p>La auditoría comprende cambios de los dos bancos a través de la aplicación. No reconstruye eventos previos ni registra operaciones SQL directas. El esquema conserva la FK del actor y el índice compuesto descritos en el <a href="punto-5-entidades.html">punto 5</a>.</p>
+</section>
+<section>
+<h2>Fragmentos de implementación</h2>
+<details><summary>AuditoriaJpaConfig.java</summary><pre><code>package cl.ipss.misionia.config;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Optional;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.data.auditing.DateTimeProvider;
+import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
+
+@Configuration(proxyBeanMethods = false)
+@EnableJpaAuditing(auditorAwareRef = "auditorDocente", dateTimeProviderRef = "fechaAuditoria", modifyOnCreate = false)
+class AuditoriaJpaConfig {
+    @Bean
+    DateTimeProvider fechaAuditoria() {
+        return () -&gt; Optional.of(Instant.now().truncatedTo(ChronoUnit.MICROS));
+    }
+}</code></pre></details>
+<details><summary>AuditorDocente.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.util.Optional;
+
+import org.springframework.data.domain.AuditorAware;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+
+import cl.ipss.misionia.entity.Rol;
+import cl.ipss.misionia.entity.Usuario;
+import cl.ipss.misionia.repository.UsuarioRepository;
+
+@Component
+public class AuditorDocente implements AuditorAware&lt;Usuario&gt; {
+    private final UsuarioRepository usuarios;
+    private final ThreadLocal&lt;Usuario&gt; actorEnPersistencia = new ThreadLocal&lt;&gt;();
+
+    public AuditorDocente(UsuarioRepository usuarios) {
+        this.usuarios = usuarios;
+    }
+
+    Usuario exigirDocente() {
+        var autenticacion = SecurityContextHolder.getContext().getAuthentication();
+        if (autenticacion == null || !autenticacion.isAuthenticated()
+                || autenticacion instanceof AnonymousAuthenticationToken
+                || autenticacion.getAuthorities().stream().noneMatch(a -&gt; "ROLE_DOCENTE".equals(a.getAuthority()))) {
+            throw new AccessDeniedException("Se requiere una cuenta docente autenticada.");
+        }
+        return usuarios.findByCorreo(autenticacion.getName()).filter(u -&gt; u.getRol() == Rol.DOCENTE)
+                .orElseThrow(() -&gt; new AccessDeniedException("Se requiere una cuenta docente vigente."));
+    }
+
+    void durantePersistencia(Usuario actor, Runnable escritura) {
+        var anterior = actorEnPersistencia.get();
+        actorEnPersistencia.set(actor);
+        try {
+            escritura.run();
+        } finally {
+            if (anterior == null) {
+                actorEnPersistencia.remove();
+            } else {
+                actorEnPersistencia.set(anterior);
+            }
+        }
+    }
+
+    @Override
+    public Optional&lt;Usuario&gt; getCurrentAuditor() {
+        return Optional.ofNullable(actorEnPersistencia.get());
+    }
+}</code></pre></details>
+<details><summary>RegistroAuditoria.java</summary><pre><code>package cl.ipss.misionia.entity;
+
+import java.time.Instant;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+@Entity
+@EntityListeners(AuditingEntityListener.class)
+@Table(name = "registro_auditoria", indexes = @Index(name = "idx_auditoria_historial_objeto",
+        columnList = "tipo_objeto, objeto_id, fecha_evento, id"))
+public class RegistroAuditoria {
+    public enum TipoObjeto { DESAFIO, ACTIVIDAD_FORTALECIMIENTO }
+
+    public enum Operacion { ALTA, EDICION, ACTIVACION, DESACTIVACION }
+
+    public enum Campo {
+        TITULO, ENUNCIADO, OPCIONES, RESPUESTA_CORRECTA, HABILIDADES, PUNTAJE, RETROALIMENTACION,
+        PUBLICACION, ORDEN, MENSAJE_NIA, CONSIGNA, NIVEL, TIPO, ORIENTACION, ACTIVO
+    }
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @CreatedDate
+    @Column(name = "fecha_evento", nullable = false, updatable = false)
+    private Instant fechaEvento;
+
+    @CreatedBy
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "actor_id", nullable = false, updatable = false)
+    private Usuario actor;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tipo_objeto", nullable = false, length = 32, updatable = false)
+    private TipoObjeto tipoObjeto;
+
+    // Junto con tipoObjeto identifica el objeto de origen sin una clave foránea.
+    @Column(name = "objeto_id", nullable = false, updatable = false)
+    private Long objetoId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16, updatable = false)
+    private Operacion operacion;
+
+    @Column(name = "campos_modificados", nullable = false, length = 255, updatable = false)
+    private String camposModificados;
+
+    protected RegistroAuditoria() {}
+
+    public RegistroAuditoria(TipoObjeto tipoObjeto, long objetoId, Operacion operacion, Set&lt;Campo&gt; campos) {
+        if (objetoId &lt;= 0 || campos.isEmpty()) {
+            throw new IllegalArgumentException("Indica un objeto válido y los nombres de los campos modificados.");
+        }
+        this.tipoObjeto = Objects.requireNonNull(tipoObjeto);
+        this.objetoId = objetoId;
+        this.operacion = Objects.requireNonNull(operacion);
+        this.camposModificados = campos.stream().map(Campo::name).sorted().collect(Collectors.joining(","));
+    }
+
+    public Long getId() { return id; }
+    public Instant getFechaEvento() { return fechaEvento; }
+    public Usuario getActor() { return actor; }
+    public TipoObjeto getTipoObjeto() { return tipoObjeto; }
+    public Long getObjetoId() { return objetoId; }
+    public Operacion getOperacion() { return operacion; }
+    public String getCamposModificados() { return camposModificados; }
+}</code></pre></details>
+<details><summary>RegistroCambiosDocentes.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.util.Set;
+
+import jakarta.persistence.EntityManager;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import cl.ipss.misionia.entity.RegistroAuditoria;
+import cl.ipss.misionia.entity.RegistroAuditoria.Campo;
+import cl.ipss.misionia.entity.RegistroAuditoria.Operacion;
+import cl.ipss.misionia.entity.RegistroAuditoria.TipoObjeto;
+import cl.ipss.misionia.entity.Usuario;
+import cl.ipss.misionia.repository.RegistroAuditoriaRepository;
+
+@Service
+public class RegistroCambiosDocentes {
+    private final AuditorDocente auditor;
+    private final RegistroAuditoriaRepository registros;
+    private final EntityManager entidades;
+
+    public RegistroCambiosDocentes(AuditorDocente auditor, RegistroAuditoriaRepository registros,
+            EntityManager entidades) {
+        this.auditor = auditor;
+        this.registros = registros;
+        this.entidades = entidades;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void registrar(Usuario actor, TipoObjeto tipo, long id, Operacion operacion, Set&lt;Campo&gt; campos) {
+        auditor.durantePersistencia(actor, () -&gt; {
+            registros.save(new RegistroAuditoria(tipo, id, operacion, campos));
+            entidades.flush();
+        });
+    }
+}</code></pre></details>
+<details><summary>DesafioServiceImpl.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.sql.SQLException;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import cl.ipss.misionia.dto.DesafioDocenteVista;
+import cl.ipss.misionia.dto.DesafioFormulario;
+import cl.ipss.misionia.entity.Desafio;
+import cl.ipss.misionia.entity.RegistroAuditoria.Campo;
+import cl.ipss.misionia.entity.RegistroAuditoria.Operacion;
+import cl.ipss.misionia.entity.RegistroAuditoria.TipoObjeto;
+import cl.ipss.misionia.repository.DesafioRepository;
+
+@Service
+@Transactional(readOnly = true)
+public class DesafioServiceImpl implements IDesafioService {
+
+    private final DesafioRepository repository;
+    private final AuditorDocente auditor;
+    private final RegistroCambiosDocentes cambios;
+
+    public DesafioServiceImpl(DesafioRepository repository, AuditorDocente auditor, RegistroCambiosDocentes cambios) {
+        this.repository = repository;
+        this.auditor = auditor;
+        this.cambios = cambios;
+    }
+
+    @Override
+    public List&lt;DesafioDocenteVista&gt; listarTodos() {
+        return repository.findAllByOrderByIdAsc().stream().map(DesafioServiceImpl::vistaDocente).toList();
+    }
+
+    @Override
+    public List&lt;DesafioPublicado&gt; listarDiagnostico() {
+        return repository.findAllByActivoTrueAndPublicadoDiagnosticoTrueOrderByOrdenDiagnosticoAsc().stream()
+                .map(DesafioPublicado::desde).toList();
+    }
+
+    @Override
+    public DesafioDocenteVista obtener(Long id) {
+        return vistaDocente(exigirDesafio(id, repository.findById(id)));
+    }
+
+    @Override
+    public DesafioFormulario formulario(Long id) {
+        var desafio = exigirDesafio(id, repository.findById(id));
+        var datos = new DesafioFormulario();
+        datos.setTitulo(desafio.getTitulo());
+        datos.setEnunciado(desafio.getEnunciado());
+        datos.setOpcionA(desafio.getOpcionA());
+        datos.setOpcionB(desafio.getOpcionB());
+        datos.setOpcionC(desafio.getOpcionC());
+        datos.setOpcionD(desafio.getOpcionD());
+        datos.setRespuestaCorrecta(desafio.getRespuestaCorrecta());
+        datos.setHabilidadPrincipal(desafio.getHabilidadPrincipal());
+        datos.setHabilidadSecundaria(desafio.getHabilidadSecundaria());
+        datos.setPuntajeJuego(desafio.getPuntajeJuego());
+        datos.setFeedbackCorrecto(desafio.getFeedbackCorrecto());
+        datos.setFeedbackIncorrecto(desafio.getFeedbackIncorrecto());
+        datos.setPublicadoDiagnostico(desafio.isPublicadoDiagnostico());
+        datos.setOrdenDiagnostico(desafio.getOrdenDiagnostico());
+        datos.setMensajeNia(desafio.getMensajeNia());
+        return datos;
+    }
+
+    @Override
+    @Transactional
+    public void crear(DesafioFormulario datos) {
+        var actor = auditor.exigirDocente();
+        var desafio = new Desafio();
+        var campos = EnumSet.of(Campo.ACTIVO, Campo.PUBLICACION, Campo.PUNTAJE);
+        var antes = vistaDocente(desafio);
+        aplicar(desafio, datos);
+        campos.addAll(camposEditados(antes, vistaDocente(desafio)));
+        guardar(desafio);
+        cambios.registrar(actor, TipoObjeto.DESAFIO, desafio.getId(), Operacion.ALTA, campos);
+    }
+
+    @Override
+    @Transactional
+    public void importarBancoInicial(List&lt;DesafioFormulario&gt; datos) {
+        if (SecurityContextHolder.getContext().getAuthentication() != null) {
+            throw new AccessDeniedException("La importación inicial no admite una sesión de usuario.");
+        }
+        if (repository.count() != 0) {
+            throw new IllegalStateException("La preparación solo admite un banco de desafíos vacío.");
+        }
+        for (var formulario : datos) {
+            var desafio = new Desafio();
+            aplicar(desafio, formulario);
+            guardar(desafio);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void actualizar(Long id, DesafioFormulario datos) {
+        var actor = auditor.exigirDocente();
+        Desafio desafio = exigirDesafio(id, repository.findOneById(id));
+        var antes = vistaDocente(desafio);
+        aplicar(desafio, datos);
+        var campos = camposEditados(antes, vistaDocente(desafio));
+        if (!campos.isEmpty()) {
+            guardar(desafio);
+            cambios.registrar(actor, TipoObjeto.DESAFIO, id, Operacion.EDICION, campos);
+        }
+    }
+
+    private void aplicar(Desafio desafio, DesafioFormulario datos) {
+        aplicarPublicacion(desafio, datos);
+        desafio.setTitulo(datos.getTitulo());
+        desafio.setEnunciado(datos.getEnunciado());
+        desafio.setOpcionA(datos.getOpcionA());
+        desafio.setOpcionB(datos.getOpcionB());
+        desafio.setOpcionC(datos.getOpcionC());
+        desafio.setOpcionD(datos.getOpcionD());
+        desafio.setRespuestaCorrecta(datos.getRespuestaCorrecta());
+        desafio.setHabilidadPrincipal(datos.getHabilidadPrincipal());
+        desafio.setHabilidadSecundaria(datos.getHabilidadSecundaria());
+        desafio.setPuntajeJuego(datos.getPuntajeJuego());
+        desafio.setFeedbackCorrecto(datos.getFeedbackCorrecto());
+        desafio.setFeedbackIncorrecto(datos.getFeedbackIncorrecto());
+    }
+
+    @Override
+    @Transactional
+    public void cambiarEstado(Long id, boolean activo) {
+        var actor = auditor.exigirDocente();
+        Desafio desafio = exigirDesafio(id, repository.findOneById(id));
+        if (desafio.isActivo() != activo) {
+            desafio.setActivo(activo);
+            cambios.registrar(actor, TipoObjeto.DESAFIO, id,
+                    activo ? Operacion.ACTIVACION : Operacion.DESACTIVACION, Set.of(Campo.ACTIVO));
+        }
+    }
+
+    private static Set&lt;Campo&gt; camposEditados(DesafioDocenteVista anterior, DesafioDocenteVista actual) {
+        var campos = EnumSet.noneOf(Campo.class);
+        marcar(campos, Campo.TITULO, anterior.titulo(), actual.titulo());
+        marcar(campos, Campo.ENUNCIADO, anterior.enunciado(), actual.enunciado());
+        marcar(campos, Campo.OPCIONES, anterior.opcionA(), actual.opcionA());
+        marcar(campos, Campo.OPCIONES, anterior.opcionB(), actual.opcionB());
+        marcar(campos, Campo.OPCIONES, anterior.opcionC(), actual.opcionC());
+        marcar(campos, Campo.OPCIONES, anterior.opcionD(), actual.opcionD());
+        marcar(campos, Campo.RESPUESTA_CORRECTA, anterior.respuestaCorrecta(), actual.respuestaCorrecta());
+        marcar(campos, Campo.HABILIDADES, anterior.habilidadPrincipal(), actual.habilidadPrincipal());
+        marcar(campos, Campo.HABILIDADES, anterior.habilidadSecundaria(), actual.habilidadSecundaria());
+        marcar(campos, Campo.PUNTAJE, anterior.puntajeJuego(), actual.puntajeJuego());
+        marcar(campos, Campo.RETROALIMENTACION, anterior.feedbackCorrecto(), actual.feedbackCorrecto());
+        marcar(campos, Campo.RETROALIMENTACION, anterior.feedbackIncorrecto(), actual.feedbackIncorrecto());
+        marcar(campos, Campo.PUBLICACION, anterior.publicadoDiagnostico(), actual.publicadoDiagnostico());
+        marcar(campos, Campo.ORDEN, anterior.ordenDiagnostico(), actual.ordenDiagnostico());
+        marcar(campos, Campo.MENSAJE_NIA, anterior.mensajeNia(), actual.mensajeNia());
+        return campos;
+    }
+
+    private static void marcar(Set&lt;Campo&gt; campos, Campo campo, Object anterior, Object actual) {
+        if (!Objects.equals(anterior, actual)) {
+            campos.add(campo);
+        }
+    }
+
+    private static DesafioDocenteVista vistaDocente(Desafio desafio) {
+        return new DesafioDocenteVista(desafio.getId(), desafio.getTitulo(), desafio.getEnunciado(),
+                desafio.getOpcionA(), desafio.getOpcionB(), desafio.getOpcionC(), desafio.getOpcionD(),
+                desafio.getRespuestaCorrecta(), desafio.getHabilidadPrincipal(), desafio.getHabilidadSecundaria(),
+                desafio.getPuntajeJuego(), desafio.getFeedbackCorrecto(), desafio.getFeedbackIncorrecto(),
+                desafio.isActivo(), desafio.isPublicadoDiagnostico(), desafio.getOrdenDiagnostico(),
+                desafio.getMensajeNia());
+    }
+
+    private void aplicarPublicacion(Desafio desafio, DesafioFormulario datos) {
+        boolean publicar = datos.isPublicadoDiagnostico();
+        Integer orden = datos.getOrdenDiagnostico();
+        if (publicar) {
+            if (orden == null || orden &lt; 1) {
+                throw new PublicacionInvalidaException("ordenDiagnostico", "Asigna una posición positiva para publicar.");
+            }
+            if (repository.findByOrdenDiagnostico(orden).stream().anyMatch(otro -&gt; !Objects.equals(otro.getId(), desafio.getId()))) {
+                throw ordenOcupado();
+            }
+            if (!Integer.valueOf(350).equals(datos.getPuntajeJuego())) {
+                throw new PublicacionInvalidaException("puntajeJuego", "Cada desafío publicado otorga 350 puntos.");
+            }
+            if (orden == 5 &amp;&amp; (sinTexto(datos.getOpcionC()) || sinTexto(datos.getOpcionD()))) {
+                throw new PublicacionInvalidaException("ordenDiagnostico", "La misión 5 requiere cuatro fragmentos.");
+            }
+            if (orden == 6 &amp;&amp; (!contieneBloque(datos.getEnunciado(), "Texto original:") ||
+                    !contieneBloque(datos.getEnunciado(), "Resumen de IA:"))) {
+                throw new PublicacionInvalidaException("enunciado",
+                        "La misión 6 debe incluir los párrafos «Texto original:» y «Resumen de IA:», ambos con texto.");
+            }
+        }
+        if (desafio.isPublicadoDiagnostico() != publicar) {
+            desafio.setPublicadoDiagnostico(publicar);
+        }
+        desafio.setOrdenDiagnostico(publicar ? orden : null);
+        desafio.setMensajeNia(datos.getMensajeNia());
+    }
+
+    private boolean contieneBloque(String enunciado, String prefijo) {
+        for (String parrafo : enunciado.strip().split("\\R(?:[ \\t]*\\R)+")) {
+            String texto = parrafo.strip();
+            if (texto.startsWith(prefijo) &amp;&amp; !texto.substring(prefijo.length()).isBlank()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean sinTexto(String texto) {
+        return texto == null || texto.isBlank();
+    }
+
+    private void guardar(Desafio desafio) {
+        try {
+            repository.saveAndFlush(desafio);
+        } catch (DataIntegrityViolationException ex) {
+            if (ex.getMostSpecificCause() instanceof SQLException sql &amp;&amp; "23505".equals(sql.getSQLState())) {
+                throw ordenOcupado();
+            }
+            throw ex;
+        }
+    }
+
+    private PublicacionInvalidaException ordenOcupado() {
+        return new PublicacionInvalidaException("ordenDiagnostico", "Ya hay un desafío publicado en esa posición.");
+    }
+
+    private Desafio exigirDesafio(Long id, Optional&lt;Desafio&gt; resultado) {
+        return resultado.orElseThrow(() -&gt; new NoSuchElementException("No se encontró el desafío #" + id + "."));
+    }
+}</code></pre></details>
+<details><summary>BancoFortalecimientoImpl.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.io.IOException;
+import java.util.*;
+import java.util.stream.Collectors;
+
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
+import cl.ipss.misionia.entity.ActividadFortalecimiento;
+import cl.ipss.misionia.entity.ActividadFortalecimiento.Tipo;
+import cl.ipss.misionia.entity.Habilidad;
+import cl.ipss.misionia.entity.PracticaFortalecimiento.Nivel;
+import cl.ipss.misionia.entity.RegistroAuditoria.Campo;
+import cl.ipss.misionia.entity.RegistroAuditoria.Operacion;
+import cl.ipss.misionia.entity.RegistroAuditoria.TipoObjeto;
+import cl.ipss.misionia.repository.ActividadFortalecimientoRepository;
+
+import static cl.ipss.misionia.entity.PracticaFortalecimiento.TOTAL_ACTIVIDADES;
+
+@Service
+public class BancoFortalecimientoImpl implements IBancoFortalecimiento {
+    public static final int MAXIMO_POR_TIPO = 4;
+    private static final int MINIMO_POR_TIPO = TOTAL_ACTIVIDADES / 2;
+    // La semilla permanece disponible como fila de bloqueo aunque el docente la archive.
+    private static final String FILA_BLOQUEO = "RAZONAMIENTO_LOGICO-INICIAL-1";
+    static final Set&lt;String&gt; SELECCION_INICIAL = Set.of(
+            FILA_BLOQUEO, "PENSAMIENTO_CRITICO-INICIAL-1", "RESOLUCION_PROBLEMAS-INTERMEDIO-3",
+            "AUTONOMIA_IA-INICIAL-3", "PENSAMIENTO_CRITICO-INICIAL-2", "VERIFICACION_INFORMACION-INICIAL-2",
+            "RESOLUCION_PROBLEMAS-INTERMEDIO-4", "AUTONOMIA_IA-INICIAL-2");
+
+    private final Map&lt;Habilidad, Map&lt;Nivel, List&lt;Ejercicio&gt;&gt;&gt; banco;
+    private final ActividadFortalecimientoRepository actividades;
+    private final ObjectMapper json;
+    private final AuditorDocente auditor;
+    private final RegistroCambiosDocentes cambios;
+
+    public BancoFortalecimientoImpl(ObjectMapper json, ActividadFortalecimientoRepository actividades,
+            AuditorDocente auditor, RegistroCambiosDocentes cambios) throws IOException {
+        this.json = json;
+        this.actividades = actividades;
+        this.auditor = auditor;
+        this.cambios = cambios;
+        try (var archivo = new ClassPathResource("fortalecimiento/banco.json").getInputStream()) {
+            banco = json.readValue(archivo, new TypeReference&lt;&gt;() {});
+        }
+        for (Habilidad habilidad : Habilidad.values()) {
+            for (Nivel nivel : Nivel.values()) {
+                var ejercicios = banco.getOrDefault(habilidad, Map.of()).getOrDefault(nivel, List.of());
+                if (ejercicios.size() != TOTAL_ACTIVIDADES) {
+                    throw new IllegalStateException("Banco incompleto para " + habilidad + " / " + nivel);
+                }
+                for (int i = 0; i &lt; ejercicios.size(); i++) {
+                    var ejercicio = ejercicios.get(i);
+                    if (ejercicio.esAlternativa() != (i % 2 == 0) || !ejercicio.configuracionValida()) {
+                        throw new IllegalStateException("Actividad inválida para " + habilidad + " / " + nivel);
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
+    @Transactional
+    public void importarBancoInicial() {
+        if (SecurityContextHolder.getContext().getAuthentication() != null) {
+            throw new AccessDeniedException("La importación inicial no admite una sesión de usuario.");
+        }
+        boolean bancoNuevo = actividades.count() == 0;
+        Set&lt;String&gt; importadas = actividades.findByClaveSemillaIsNotNull().stream()
+                .map(ActividadFortalecimiento::getClaveSemilla).collect(Collectors.toSet());
+        List&lt;ActividadFortalecimiento&gt; pendientes = new ArrayList&lt;&gt;();
+        for (Habilidad habilidad : Habilidad.values()) {
+            for (Nivel nivel : Nivel.values()) {
+                List&lt;Ejercicio&gt; ejercicios = banco.get(habilidad).get(nivel);
+                for (int i = 0; i &lt; ejercicios.size(); i++) {
+                    String clave = habilidad.name() + "-" + nivel.name() + "-" + (i + 1);
+                    if (!importadas.contains(clave)) {
+                        var ejercicio = ejercicios.get(i);
+                        var tipo = ejercicio.esAlternativa() ? Tipo.ALTERNATIVA : Tipo.COMPLETAR;
+                        var actividad = new ActividadFortalecimiento(habilidad, nivel, tipo,
+                                json.writeValueAsString(ejercicio), clave);
+                        actividad.setActivo(bancoNuevo &amp;&amp; SELECCION_INICIAL.contains(clave));
+                        pendientes.add(actividad);
+                    }
+                }
+            }
+        }
+        actividades.saveAll(pendientes);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List&lt;ActividadAsignada&gt; seleccionar(Habilidad habilidad, Nivel nivel, List&lt;List&lt;ActividadAsignada&gt;&gt; historial) {
+        var activas = actividades.findByActivoTrueOrderById();
+        var alternativas = parejas(activas, Tipo.ALTERNATIVA, habilidad, nivel);
+        var escritas = parejas(activas, Tipo.COMPLETAR, habilidad, nivel);
+        var ejercicios = activas.stream().collect(Collectors.toMap(ActividadFortalecimiento::getId, this::leerEjercicio));
+        var usos = new HashMap&lt;Long, Integer&gt;();
+        var repeticiones = new HashMap&lt;Set&lt;Long&gt;, Integer&gt;();
+        Set&lt;Long&gt; anterior = Set.of();
+        for (var ronda : historial) {
+            anterior = idsDeRonda(ronda, ejercicios);
+            anterior.forEach(id -&gt; usos.merge(id, 1, Integer::sum));
+            repeticiones.merge(anterior, 1, Integer::sum);
+        }
+
+        Set&lt;Long&gt; ultimaCombinacion = anterior;
+        // Las parejas están ordenadas por afinidad. Dentro del mismo uso, favorece una combinación menos vista.
+        var elegidas = alternativas.stream()
+                .flatMap(a -&gt; escritas.stream().map(e -&gt; List.of(a.getFirst(), e.getFirst(), a.getLast(), e.getLast())))
+                .min(Comparator.&lt;List&lt;Long&gt;, Boolean&gt;comparing(ids -&gt; ultimaCombinacion.equals(Set.copyOf(ids)))
+                        .thenComparingInt(ids -&gt; ids.stream().mapToInt(id -&gt; usos.getOrDefault(id, 0)).sum())
+                        .thenComparingInt(ids -&gt; repeticiones.getOrDefault(Set.copyOf(ids), 0)))
+                .orElseThrow();
+        return elegidas.stream()
+                .map(id -&gt; new ActividadAsignada(id, orientar(ejercicios.get(id), habilidad, nivel))).toList();
+    }
+
+    private List&lt;List&lt;Long&gt;&gt; parejas(List&lt;ActividadFortalecimiento&gt; activas, Tipo tipo,
+            Habilidad habilidad, Nivel nivel) {
+        var porTipo = new ArrayList&lt;&gt;(activas.stream().filter(a -&gt; a.getTipo() == tipo).toList());
+        if (porTipo.size() &lt; MINIMO_POR_TIPO || porTipo.size() &gt; MAXIMO_POR_TIPO) {
+            throw new IllegalStateException("El banco necesita entre dos y cuatro actividades activas por tipo. "
+                    + "Pide a tu docente que revise el banco de actividades.");
+        }
+        porTipo.sort(Comparator.comparingInt(a -&gt; a.getHabilidad() == habilidad
+                ? (a.getNivel() == nivel ? 0 : 1) : 2));
+        var principal = porTipo.removeFirst();
+        porTipo.sort(Comparator.comparingInt(a -&gt; a.getNivel() == nivel ? 0 : 1));
+        porTipo.addFirst(principal);
+        var pares = new ArrayList&lt;List&lt;Long&gt;&gt;();
+        for (int i = 0; i &lt; porTipo.size() - 1; i++) {
+            for (int j = i + 1; j &lt; porTipo.size(); j++) {
+                pares.add(List.of(porTipo.get(i).getId(), porTipo.get(j).getId()));
+            }
+        }
+        return pares;
+    }
+
+    private Set&lt;Long&gt; idsDeRonda(List&lt;ActividadAsignada&gt; ronda, Map&lt;Long, Ejercicio&gt; activas) {
+        Set&lt;Long&gt; ids = new HashSet&lt;&gt;();
+        for (var asignada : ronda) {
+            if (asignada.idBanco() != null) {
+                ids.add(asignada.idBanco());
+            } else {
+                // Las rondas guardadas antes de la rotación solo conservaban el contenido.
+                var previo = asignada.ejercicio();
+                activas.forEach((id, actual) -&gt; {
+                    if (previo.esAlternativa() == actual.esAlternativa() &amp;&amp; previo.consigna().equals(actual.consigna())) {
+                        ids.add(id);
+                    }
+                });
+            }
+        }
+        return ids;
+    }
+
+    private Ejercicio orientar(Ejercicio ejercicio, Habilidad habilidad, Nivel nivel) {
+        String enfoque = switch (habilidad) {
+            case RAZONAMIENTO_LOGICO -&gt; "Separa lo que sabes de lo que estás suponiendo.";
+            case PENSAMIENTO_CRITICO -&gt; "Pregúntate qué razones sostienen la decisión.";
+            case VERIFICACION_INFORMACION -&gt; "Identifica qué dato podrías comprobar y dónde.";
+            case RESOLUCION_PROBLEMAS -&gt; "Aclara el objetivo y las condiciones antes de elegir.";
+            case AUTONOMIA_IA -&gt; "Decide con tu criterio y piensa cómo justificarlo.";
+        };
+        String inicio = switch (nivel) {
+            case INICIAL -&gt; "Lee la situación con calma. " + enfoque;
+            case INTERMEDIO -&gt; enfoque + " Formula tu propia justificación.";
+            case AVANZADO -&gt; enfoque + " Piensa qué dato cambiaría tu decisión.";
+            case EXPERTO -&gt; enfoque + " Resuelve por tu cuenta y busca un caso donde ese criterio tendría un límite.";
+        };
+        if (nivel == Nivel.INICIAL &amp;&amp; ejercicio.orientacion() != null &amp;&amp; !ejercicio.orientacion().isBlank()) {
+            inicio += " " + ejercicio.orientacion();
+        }
+
+        String reflexion = switch (nivel) {
+            case INICIAL -&gt; "Para tu próxima respuesta: " + enfoque;
+            case INTERMEDIO -&gt; enfoque + " Prueba el mismo criterio en otra situación.";
+            case AVANZADO -&gt; enfoque + " Explica cuándo dejaría de funcionar ese criterio.";
+            case EXPERTO -&gt; enfoque + " Contrasta casos y justifica qué criterio transferirías.";
+        };
+        return new Ejercicio(ejercicio.consigna(), ejercicio.opciones(), ejercicio.aceptadas(),
+                ejercicio.explicacion() + "\n\n" + reflexion, inicio);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List&lt;VistaActividad&gt; listar(Habilidad habilidad, Nivel nivel, Tipo tipo, Boolean activo) {
+        return actividades.filtrar(habilidad, nivel, tipo, activo).stream().map(this::vista).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public VistaActividad obtener(Long id) {
+        return vista(buscar(id));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Formulario formulario(Long id) {
+        var actividad = obtener(id);
+        var e = actividad.ejercicio();
+        return new Formulario(actividad.habilidad(), actividad.nivel(), actividad.tipo(), e.consigna(),
+                e.esAlternativa() ? e.opciones().get(0) : "",
+                e.esAlternativa() ? e.opciones().get(1) : "",
+                e.esAlternativa() ? e.opciones().get(2) : "",
+                e.aceptadas().getFirst(), String.join("\n", e.aceptadas().subList(1, e.aceptadas().size())),
+                e.explicacion(), e.orientacion());
+    }
+
+    @Override
+    @Transactional
+    public void guardar(Long id, Formulario datos) {
+        var actor = auditor.exigirDocente();
+        var ejercicio = validar(datos);
+        if (id == null) {
+            var actividad = new ActividadFortalecimiento(datos.habilidad(), datos.nivel(), datos.tipo(),
+                    json.writeValueAsString(ejercicio), null);
+            actividad.setActivo(false);
+            actividades.save(actividad);
+            var campos = EnumSet.of(Campo.ACTIVO, Campo.HABILIDADES, Campo.NIVEL, Campo.TIPO,
+                    Campo.CONSIGNA, Campo.RESPUESTA_CORRECTA, Campo.RETROALIMENTACION);
+            if (!ejercicio.opciones().isEmpty()) campos.add(Campo.OPCIONES);
+            if (!ejercicio.orientacion().isEmpty()) campos.add(Campo.ORIENTACION);
+            cambios.registrar(actor, TipoObjeto.ACTIVIDAD_FORTALECIMIENTO, actividad.getId(), Operacion.ALTA, campos);
+            return;
+        }
+        bloquearBanco();
+        var actividad = buscar(id);
+        if (actividad.isActivo() &amp;&amp; actividad.getTipo() != datos.tipo()) {
+            try {
+                validarCupo(actividad.getTipo(), false);
+                validarCupo(datos.tipo(), true);
+            } catch (IllegalStateException ex) {
+                throw new PublicacionInvalidaException("tipo", ex.getMessage());
+            }
+        }
+        var campos = camposEditados(actividad, datos, leerEjercicio(actividad), ejercicio);
+        if (!campos.isEmpty()) {
+            actividad.actualizar(datos.habilidad(), datos.nivel(), datos.tipo(), json.writeValueAsString(ejercicio));
+            cambios.registrar(actor, TipoObjeto.ACTIVIDAD_FORTALECIMIENTO, id, Operacion.EDICION, campos);
+        }
+    }
+
+    private static Set&lt;Campo&gt; camposEditados(ActividadFortalecimiento actividad, Formulario datos,
+            Ejercicio anterior, Ejercicio actual) {
+        var campos = EnumSet.noneOf(Campo.class);
+        if (actividad.getHabilidad() != datos.habilidad()) campos.add(Campo.HABILIDADES);
+        if (actividad.getNivel() != datos.nivel()) campos.add(Campo.NIVEL);
+        if (actividad.getTipo() != datos.tipo()) campos.add(Campo.TIPO);
+        if (!Objects.equals(anterior.consigna(), actual.consigna())) campos.add(Campo.CONSIGNA);
+        if (!Objects.equals(anterior.opciones(), actual.opciones())) campos.add(Campo.OPCIONES);
+        if (!Objects.equals(anterior.aceptadas(), actual.aceptadas())) campos.add(Campo.RESPUESTA_CORRECTA);
+        if (!Objects.equals(anterior.explicacion(), actual.explicacion())) campos.add(Campo.RETROALIMENTACION);
+        if (!Objects.equals(anterior.orientacion(), actual.orientacion())) campos.add(Campo.ORIENTACION);
+        return campos;
+    }
+
+    @Override
+    @Transactional
+    public void cambiarEstado(Long id, boolean activo) {
+        var actor = auditor.exigirDocente();
+        bloquearBanco();
+        var actividad = buscar(id);
+        if (actividad.isActivo() != activo) {
+            validarCupo(actividad.getTipo(), activo);
+            actividad.setActivo(activo);
+            cambios.registrar(actor, TipoObjeto.ACTIVIDAD_FORTALECIMIENTO, id,
+                    activo ? Operacion.ACTIVACION : Operacion.DESACTIVACION, Set.of(Campo.ACTIVO));
+        }
+    }
+
+    private void bloquearBanco() {
+        actividades.bloquearPorClaveSemilla(FILA_BLOQUEO).orElseThrow(() -&gt;
+                new IllegalStateException("El banco todavía no está listo. Vuelve a intentarlo."));
+    }
+
+    private void validarCupo(Tipo tipo, boolean activar) {
+        long activas = actividades.countByTipoAndActivoTrue(tipo);
+        if (activar &amp;&amp; activas &gt;= MAXIMO_POR_TIPO) {
+            throw new IllegalStateException("Ya hay cuatro actividades activas de este tipo. Archiva una para liberar un cupo.");
+        }
+        if (!activar &amp;&amp; activas &lt;= MINIMO_POR_TIPO) {
+            throw new IllegalStateException("Mantén al menos dos actividades activas de cada tipo para completar una práctica.");
+        }
+    }
+
+    @Override
+    public Ejercicio validar(Formulario datos) {
+        String consigna = limpio(datos.consigna());
+        String explicacion = limpio(datos.explicacion());
+        String orientacion = limpio(datos.orientacion());
+        String correcta = limpio(datos.correcta());
+        if (datos.tipo() == Tipo.ALTERNATIVA) {
+            List&lt;String&gt; opciones = List.of(limpio(datos.opcionA()), limpio(datos.opcionB()), limpio(datos.opcionC()));
+            if (opciones.stream().anyMatch(String::isBlank)
+                    || opciones.stream().map(Ejercicio::normalizar).distinct().count() != opciones.size()) {
+                throw new PublicacionInvalidaException("opcionA", "Ingresa tres opciones completas y diferentes.");
+            }
+            correcta = correcta.toUpperCase(Locale.ROOT);
+            if (!Ejercicio.ALTERNATIVAS.contains(correcta)) {
+                throw new PublicacionInvalidaException("correcta", "Indica A, B o C como respuesta correcta.");
+            }
+            return new Ejercicio(consigna, opciones, List.of(correcta), explicacion, orientacion);
+        }
+        if (!consigna.contains("___")) {
+            throw new PublicacionInvalidaException("consigna", "Marca la palabra faltante con tres guiones bajos: ___.");
+        }
+        List&lt;String&gt; variantes = limpio(datos.variantes()).lines().map(String::strip)
+                .filter(s -&gt; !Ejercicio.normalizar(s).isBlank()).distinct().toList();
+        if (variantes.stream().anyMatch(s -&gt; s.length() &gt; 120)) {
+            throw new PublicacionInvalidaException("variantes", "Cada variante debe tener hasta 120 caracteres.");
+        }
+        if (Ejercicio.normalizar(correcta).isBlank()) {
+            throw new PublicacionInvalidaException("correcta", "Escribe la palabra correcta.");
+        }
+        List&lt;String&gt; aceptadas = new ArrayList&lt;&gt;();
+        aceptadas.add(correcta);
+        aceptadas.addAll(variantes);
+        return new Ejercicio(consigna, List.of(), aceptadas, explicacion, orientacion);
+    }
+
+    private ActividadFortalecimiento buscar(Long id) { return actividades.findById(id).orElseThrow(); }
+
+    private Ejercicio leerEjercicio(ActividadFortalecimiento actividad) {
+        return json.readValue(actividad.getEjercicioJson(), Ejercicio.class);
+    }
+
+    private VistaActividad vista(ActividadFortalecimiento actividad) {
+        return new VistaActividad(actividad.getId(), actividad.getHabilidad(), actividad.getNivel(), actividad.getTipo(),
+                actividad.isActivo(), leerEjercicio(actividad));
+    }
+
+    private static String limpio(String valor) { return valor == null ? "" : valor.strip(); }
+}</code></pre></details>
+</section>
+<section>
+<h2>Evidencias de esta etapa</h2>
+<p>Pasaron 39 pruebas de referencia, 44 en la etapa de auditoría y 46 en la ejecución conjunta. Las nuevas pruebas de auditoría cubren el actor y su fecha, cambios efectivos, concurrencia, operaciones sin autorización y rollback en ambos sentidos. La preparación de los bancos se comprobó sin eventos docentes.</p>
+<details><summary>Referencia</summary><pre><code>[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 23.03 s -- in cl.ipss.misionia.MisionIaApplicationTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.426 s -- in cl.ipss.misionia.service.BancoFortalecimientoTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.076 s -- in cl.ipss.misionia.service.CampusServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.076 s -- in cl.ipss.misionia.service.DesafioDtoTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.134 s -- in cl.ipss.misionia.service.EvaluacionEstudianteTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.324 s -- in cl.ipss.misionia.service.FortalecimientoServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.217 s -- in cl.ipss.misionia.service.InterfacesServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.922 s -- in cl.ipss.misionia.service.RegistroAuditoriaTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.478 s -- in cl.ipss.misionia.service.SeguridadDiagnosticoTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.188 s -- in cl.ipss.misionia.service.ValidadoresPersonalizadosTest
+[INFO] Tests run: 39, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS</code></pre></details>
+<details><summary>Verificación de auditoría antes de incorporar el historial</summary><pre><code>[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 13.45 s -- in cl.ipss.misionia.MisionIaApplicationTests
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.075 s -- in cl.ipss.misionia.service.AuditoriaDocenteTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.271 s -- in cl.ipss.misionia.service.BancoFortalecimientoTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.252 s -- in cl.ipss.misionia.service.CampusServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.734 s -- in cl.ipss.misionia.service.DesafioDtoTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.045 s -- in cl.ipss.misionia.service.EvaluacionEstudianteTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.958 s -- in cl.ipss.misionia.service.FortalecimientoServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.258 s -- in cl.ipss.misionia.service.InterfacesServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.914 s -- in cl.ipss.misionia.service.RegistroAuditoriaTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.097 s -- in cl.ipss.misionia.service.SeguridadDiagnosticoTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.102 s -- in cl.ipss.misionia.service.ValidadoresPersonalizadosTest
+[INFO] Tests run: 44, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS</code></pre></details>
+<table><thead><tr><th scope="col">Aspecto indicado</th><th scope="col">Evidencia</th></tr></thead><tbody>
+<tr><td>Integridad de datos</td><td>Una transacción une modificación y evento; los bloqueos conservan el control de concurrencia.</td></tr>
+<tr><td>Auditoría</td><td>Actor autenticado y verificado, fecha, recurso, operación y campos efectivos.</td></tr>
+<tr><td>Organización</td><td>El servicio compara cambios y Spring Data completa los metadatos.</td></tr>
+</tbody></table>
+</section></main></body></html>

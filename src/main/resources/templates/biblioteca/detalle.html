@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apunte personal · Misión IA</title>
+  <link rel="stylesheet" th:href="@{/css/biblioteca-eva3.css}">
+</head>
+<body>
+<main>
+  <header class="biblioteca-cabecera">
+    <p>Misión IA · Protocolo Despertar</p>
+    <a class="boton secundario" th:href="@{/ruta(vista='campus')}">Volver al campus</a>
+  </header>
+  <article>
+    <h1 th:text="${apunte.titulo}"></h1>
+    <p class="biblioteca-categoria" th:text="${apunte.categoria.etiqueta}"></p>
+    <p th:if="${mensaje}" role="status" th:text="${mensaje}"></p>
+    <p class="biblioteca-contenido" th:text="${apunte.contenido}"></p>
+    <div class="biblioteca-acciones">
+      <a class="boton secundario" th:href="@{/biblioteca(archivado=${apunte.archivado})}">Volver a los apuntes</a>
+      <a class="boton" th:unless="${apunte.archivado}"
+         th:href="@{/biblioteca/{id}/editar(id=${apunte.id})}">Editar</a>
+      <form method="post" th:unless="${apunte.archivado}" th:action="@{/biblioteca/{id}/archivar(id=${apunte.id})}">
+        <button class="boton secundario" type="submit">Archivar</button>
+      </form>
+      <form method="post" th:if="${apunte.archivado}" th:action="@{/biblioteca/{id}/recuperar(id=${apunte.id})}">
+        <button class="boton" type="submit">Recuperar apunte</button>
+      </form>
+    </div>
+  </article>
+</main>
+</body>
+</html>

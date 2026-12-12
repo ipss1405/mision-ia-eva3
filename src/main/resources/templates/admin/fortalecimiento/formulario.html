@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Editar actividad de fortalecimiento | Misión IA</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/admin-fortalecimiento.css}">
+    <script th:src="@{/js/admin-fortalecimiento.js}" defer></script>
+    <link rel="stylesheet" th:href="@{/css/docente-eva3.css}">
+</head>
+<body class="pagina-docente">
+<aside th:replace="~{admin/menu :: menu('fortalecimiento')}"></aside>
+<main class="admin-layout admin-layout-formulario admin-actividades" aria-labelledby="tituloActividad">
+    <header class="admin-cabecera">
+        <h1 id="tituloActividad" th:text="${idEdicion == null} ? 'Nueva actividad' : 'Editar actividad'"></h1>
+        <a class="docente-boton" th:href="@{/admin/fortalecimiento}">← Volver al banco</a>
+    </header>
+
+    <form class="admin-panel admin-formulario" method="post" th:object="${actividad}"
+          th:action="${idEdicion == null} ? @{/admin/fortalecimiento} : @{/admin/fortalecimiento/{id}(id=${idEdicion})}">
+        <p th:if="${#fields.hasAnyErrors()}" class="admin-aviso admin-error" role="alert">
+            Revisa los campos señalados.
+        </p>
+
+        <p>El enfoque y el nivel orientan la selección. Antes de activarla, revisa que la actividad pueda usarse en una práctica transversal.</p>
+
+        <div class="banco-datos">
+            <div class="admin-campo">
+                <label for="habilidad">Enfoque de referencia</label>
+                <select th:field="*{habilidad}" required>
+                    <option value="">Selecciona</option>
+                    <option th:each="h : ${habilidades}" th:value="${h.name()}" th:text="${h.etiqueta}"></option>
+                </select>
+                <small class="admin-error" th:errors="*{habilidad}"></small>
+            </div>
+            <div class="admin-campo">
+                <label for="nivel">Nivel sugerido</label>
+                <select th:field="*{nivel}" required>
+                    <option value="">Selecciona</option>
+                    <option th:each="n : ${niveles}" th:value="${n.name()}" th:text="${n.etiqueta}"></option>
+                </select>
+                <small class="admin-error" th:errors="*{nivel}"></small>
+            </div>
+            <div class="admin-campo">
+                <label for="tipo">Tipo de pregunta</label>
+                <select th:field="*{tipo}" required>
+                    <option th:each="t : ${tipos}" th:value="${t.name()}" th:text="${t.etiqueta}"></option>
+                </select>
+                <small class="admin-error" th:errors="*{tipo}"></small>
+            </div>
+        </div>
+
+        <div class="admin-campo">
+            <label for="consigna">Pregunta u oración</label>
+            <textarea th:field="*{consigna}" maxlength="2000" rows="3" aria-describedby="ayudaConsigna" required></textarea>
+            <small id="ayudaConsigna">Si es una oración, usa ___ para marcar la palabra faltante.</small>
+            <small class="admin-error" th:errors="*{consigna}"></small>
+        </div>
+
+        <fieldset class="admin-seccion banco-opciones" data-tipo-actividad="ALTERNATIVA">
+            <legend>Opciones para selección</legend>
+            <div class="admin-campo">
+                <label for="opcionA">Opción A</label>
+                <textarea th:field="*{opcionA}" maxlength="1000" rows="2"></textarea>
+                <small class="admin-error" th:errors="*{opcionA}"></small>
+            </div>
+            <div class="admin-campo">
+                <label for="opcionB">Opción B</label>
+                <textarea th:field="*{opcionB}" maxlength="1000" rows="2"></textarea>
+                <small class="admin-error" th:errors="*{opcionB}"></small>
+            </div>
+            <div class="admin-campo">
+                <label for="opcionC">Opción C</label>
+                <textarea th:field="*{opcionC}" maxlength="1000" rows="2"></textarea>
+                <small class="admin-error" th:errors="*{opcionC}"></small>
+            </div>
+        </fieldset>
+
+        <div class="admin-campo">
+            <label for="correcta">Respuesta correcta</label>
+            <input th:field="*{correcta}" maxlength="120" aria-describedby="ayudaCorrecta" required>
+            <small id="ayudaCorrecta">Para selección, escribe A, B o C. Para completar, escribe la palabra que falta.</small>
+            <small class="admin-error" th:errors="*{correcta}"></small>
+        </div>
+
+        <div class="admin-campo" data-tipo-actividad="COMPLETAR">
+            <label for="variantes">Variantes aceptadas (opcional)</label>
+            <textarea th:field="*{variantes}" maxlength="3000" rows="2" aria-describedby="ayudaVariantes"></textarea>
+            <small id="ayudaVariantes">Escribe una variante por línea.</small>
+            <small class="admin-error" th:errors="*{variantes}"></small>
+        </div>
+
+        <div class="admin-campo">
+            <label for="explicacion">Retroalimentación de NIA</label>
+            <textarea th:field="*{explicacion}" maxlength="2000" rows="3" required></textarea>
+            <small class="admin-error" th:errors="*{explicacion}"></small>
+        </div>
+
+        <div class="admin-campo">
+            <label for="orientacion">Orientación antes de responder (opcional)</label>
+            <textarea th:field="*{orientacion}" maxlength="1000" rows="2"></textarea>
+            <small class="admin-error" th:errors="*{orientacion}"></small>
+        </div>
+
+        <div class="admin-acciones">
+            <button class="docente-boton docente-principal" type="submit" name="accion" value="guardar">Guardar actividad</button>
+            <button class="docente-boton" type="submit" name="accion" value="vista">Vista previa sin guardar</button>
+        </div>
+    </form>
+
+    <div class="banco-borrador" th:if="${vistaPrevia}">
+        <div th:replace="~{admin/fortalecimiento/detalle :: vista(${vistaPrevia})}"></div>
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Historial de auditoría | Misión IA</title>
+    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="/css/docente-eva3.css">
+</head>
+<body class="pagina-docente">
+<aside th:replace="~{admin/menu :: menu('auditoria')}"></aside>
+<main class="admin-layout">
+    <header class="admin-cabecera"><h1>Historial de auditoría</h1></header>
+    <section class="admin-panel">
+        <form class="docente-filtros" method="get" th:action="@{/admin/auditoria}">
+            <label>Banco
+                <select name="tipo">
+                    <option value="">Todos</option>
+                    <option value="DESAFIO" th:selected="${tipo?.name() == 'DESAFIO'}">Diagnóstico</option>
+                    <option value="ACTIVIDAD_FORTALECIMIENTO"
+                            th:selected="${tipo?.name() == 'ACTIVIDAD_FORTALECIMIENTO'}">Fortalecimiento</option>
+                </select>
+            </label>
+            <label>Operación
+                <select name="operacion">
+                    <option value="">Todas</option>
+                    <option value="ALTA" th:selected="${operacion?.name() == 'ALTA'}">Alta</option>
+                    <option value="EDICION" th:selected="${operacion?.name() == 'EDICION'}">Edición</option>
+                    <option value="ACTIVACION" th:selected="${operacion?.name() == 'ACTIVACION'}">Reactivación</option>
+                    <option value="DESACTIVACION" th:selected="${operacion?.name() == 'DESACTIVACION'}">Desactivación</option>
+                </select>
+            </label>
+            <label>Fecha <input type="date" name="fecha" th:value="${fecha}"></label>
+            <label>ID del recurso <input type="number" name="objetoId" min="1" th:value="${objetoId}"></label>
+            <button class="docente-boton docente-principal" type="submit">Filtrar</button>
+            <a class="docente-boton" th:href="@{/admin/auditoria}">Limpiar</a>
+        </form>
+        <p class="docente-resumen" th:if="${eventos.empty}"
+           th:text="${tipo != null or operacion != null or fecha != null or objetoId != null or eventos.number > 0}
+                    ? 'No hay eventos para esta consulta.' : 'Aún no hay eventos de auditoría.'"></p>
+        <div class="admin-tabla-contenedor" tabindex="0" role="region" aria-label="Eventos de auditoría"
+             th:unless="${eventos.empty}">
+            <table class="admin-tabla">
+                <thead>
+                <tr><th>Fecha y hora</th><th>Responsable</th><th>Banco</th><th>ID</th>
+                    <th>Operación</th><th>Campos modificados</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="evento : ${eventos.content}">
+                    <td><time th:attr="datetime=${evento.fechaEvento}" th:text="${evento.fechaLocal()}"></time></td>
+                    <td th:text="${evento.responsable}"></td>
+                    <td th:text="${evento.banco()}"></td>
+                    <td th:text="${evento.objetoId}"></td>
+                    <td th:text="${evento.accion()}"></td>
+                    <td th:text="${#strings.replace(evento.camposModificados, ',', ', ')}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <nav class="docente-paginas" aria-label="Páginas del historial"
+             th:if="${eventos.hasPrevious() or eventos.hasNext()}">
+            <a class="docente-boton" th:if="${eventos.hasPrevious()}"
+               th:href="@{/admin/auditoria(tipo=${tipo?.name()},operacion=${operacion?.name()},fecha=${fecha},
+                   objetoId=${objetoId},page=${eventos.number - 1},size=${eventos.size})}">Anterior</a>
+            <span class="docente-resumen" th:if="${eventos.number lt eventos.totalPages}"
+                  th:text="|Página ${eventos.number + 1} de ${eventos.totalPages}|"></span>
+            <a class="docente-boton" th:if="${eventos.hasNext()}"
+               th:href="@{/admin/auditoria(tipo=${tipo?.name()},operacion=${operacion?.name()},fecha=${fecha},
+                   objetoId=${objetoId},page=${eventos.number + 1},size=${eventos.size})}">Siguiente</a>
+        </nav>
+    </section>
+</main>
+</body>
+</html>

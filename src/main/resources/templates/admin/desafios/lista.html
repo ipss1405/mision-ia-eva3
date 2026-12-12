@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Banco de diagnóstico | Misión IA</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/docente-eva3.css}">
+    <script th:src="@{/js/docente-bancos.js}" defer></script>
+</head>
+<body class="pagina-docente">
+<aside th:replace="~{admin/menu :: menu('diagnostico')}"></aside>
+<main class="admin-layout" aria-labelledby="tituloAdmin">
+    <header class="admin-cabecera">
+        <div>
+            <p class="eyebrow">Misión IA · Administración</p>
+            <h1 id="tituloAdmin">Banco de diagnóstico</h1>
+            <p>El diagnóstico usa los desafíos activos y publicados según su orden asignado.</p>
+        </div>
+        <nav class="admin-acciones" aria-label="Administración">
+            <a class="docente-boton docente-principal" th:href="@{/admin/desafios/nuevo}">+ Nuevo desafío</a>
+        </nav>
+    </header>
+
+    <p th:if="${mensaje}" th:text="${mensaje}" class="admin-aviso" role="status"></p>
+    <p th:if="${error}" th:text="${error}" class="admin-aviso admin-error" role="alert"></p>
+
+    <section class="admin-panel" aria-label="Desafíos registrados">
+        <form class="docente-filtros" data-filtros-servidor method="get" th:action="@{/admin/desafios}">
+            <label>Buscar <input type="search" name="buscar" th:value="${buscar}" placeholder="Buscar por título o consigna"></label>
+            <label>Habilidad <select name="habilidad"><option value="">Todas</option>
+                <option th:each="h : ${habilidades}" th:value="${h}" th:text="${h.etiqueta}" th:selected="${filtroHabilidad == h}"></option>
+            </select></label>
+            <label>Estado <select name="activo"><option value="">Todos</option>
+                <option value="true" th:selected="${filtroActivo == true}">Activos</option>
+                <option value="false" th:selected="${filtroActivo == false}">Archivados</option>
+            </select></label>
+            <button class="docente-boton" type="submit">Buscar</button>
+        </form>
+        <p class="docente-resumen" role="status"
+           th:text="${pagina.empty} ? 'No hay registros para esta búsqueda.'
+                 : |${pagina.pageable.offset + 1}–${pagina.pageable.offset + pagina.numberOfElements} de ${pagina.totalElements} registros|"></p>
+
+        <div class="admin-tabla-contenedor" tabindex="0"
+             role="region" aria-label="Tabla de desafíos">
+            <table class="admin-tabla" th:hidden="${pagina.empty}">
+                <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Título</th>
+                    <th scope="col">Habilidad principal</th>
+                    <th scope="col">Publicación y estado</th>
+                    <th scope="col">Acciones</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="desafio : ${desafios}">
+                    <td th:text="${desafio.id}"></td>
+                    <th scope="row">
+                        <a th:href="@{/admin/desafios/{id}(id=${desafio.id})}" th:text="${desafio.titulo}"></a>
+                    </th>
+                    <td th:text="${desafio.habilidadPrincipal.etiqueta}"></td>
+                    <td>
+                        <div class="admin-estados">
+                            <span class="admin-estado" th:classappend="${desafio.publicadoDiagnostico} ? ' admin-activo' : ''"
+                                  th:text="${desafio.publicadoDiagnostico} ? |Publicado · ${desafio.ordenDiagnostico}| : 'No publicado'"></span>
+                            <span class="admin-estado" th:classappend="${desafio.activo} ? ' admin-activo' : ''"
+                                  th:text="${desafio.activo} ? 'Activo' : 'Inactivo'"></span>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="admin-acciones">
+                            <a class="docente-boton docente-icono" data-accion="ver" title="Ver" th:href="@{/admin/desafios/{id}(id=${desafio.id})}"
+                               th:aria-label="|Ver ${desafio.titulo}|"></a>
+                            <a class="docente-boton docente-icono" data-accion="editar" title="Editar" th:href="@{/admin/desafios/{id}/editar(id=${desafio.id})}"
+                               th:aria-label="|Editar ${desafio.titulo}|"></a>
+                            <form method="post" th:action="@{/admin/desafios/{id}/estado(id=${desafio.id})}">
+                                <button class="docente-boton docente-icono" type="submit" name="activo"
+                                        th:value="${!desafio.activo}"
+                                        th:attr="data-accion=${desafio.activo ? 'archivar' : 'activar'},title=${desafio.activo ? 'Desactivar' : 'Reactivar'},aria-label=${desafio.activo ? 'Desactivar' : 'Reactivar'}"></button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <nav class="docente-paginas" aria-label="Páginas de la tabla" th:if="${pagina.totalPages > 1}">
+            <a class="docente-boton" th:if="${pagina.hasPrevious()}"
+               th:href="@{/admin/desafios(buscar=${buscar},habilidad=${filtroHabilidad},activo=${filtroActivo},page=${pagina.number - 1})}">Anterior</a>
+            <a class="docente-boton" th:if="${pagina.hasNext()}"
+               th:href="@{/admin/desafios(buscar=${buscar},habilidad=${filtroHabilidad},activo=${filtroActivo},page=${pagina.number + 1})}">Siguiente</a>
+        </nav>
+    </section>
+</main>
+</body>
+</html>

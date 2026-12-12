@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-header" th:content="${_csrf.headerName}">
+    <meta name="csrf-token" th:content="${_csrf.token}">
+    <title>Fortalecimiento de habilidades | Misión IA</title>
+    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="/css/fortalecimiento.css">
+    <script src="/js/nia-voz.js" defer></script>
+    <script src="/js/perfil-datos.js" defer></script>
+    <link rel="stylesheet" href="/css/laboratorio-fortalecimiento.css">
+    <script src="/js/ruta.js" defer></script>
+    <script src="/js/fortalecimiento.js" defer></script>
+</head>
+<body class="pagina-fortalecimiento laboratorio-fortalecimiento">
+    <main class="laboratorio-layout" aria-labelledby="tituloFortalecimiento">
+        <header class="laboratorio-cabecera">
+            <div class="laboratorio-marca">MISIÓN IA <span>PROTOCOLO DESPERTAR</span></div>
+            <div class="laboratorio-metricas" id="laboratorioMarcador" aria-label="Marcador" hidden>
+                <span>Diagnóstico <strong id="laboratorioDiagnostico"></strong></span>
+                <span>Puntaje <strong id="fortalecimientoPuntos"></strong></span>
+                <span>Actividad <strong id="fortalecimientoAvanceLabel"></strong></span>
+            </div>
+        </header>
+        <section class="laboratorio-marcador" id="laboratorioAvance" aria-label="Habilidad por fortalecer y progreso" hidden>
+            <div class="laboratorio-habilidad">
+                <div>
+                    <span>Habilidad por fortalecer</span>
+                    <strong id="fortalecimientoHabilidad"></strong>
+                </div>
+                <div class="laboratorio-indicador">
+                    <strong id="fortalecimientoPorcentaje"></strong>
+                    <small>Nivel <span id="fortalecimientoNivel"></span></small>
+                </div>
+            </div>
+            <ol id="fortalecimientoEstaciones" class="fortalecimiento-estaciones" aria-label="Avance de la práctica"></ol>
+        </section>
+        <h1 id="tituloFortalecimiento">Laboratorio de fortalecimiento</h1>
+
+        <div class="laboratorio-escena">
+            <p class="laboratorio-estado" id="fortalecimientoEstado" role="status">Cargando la práctica…</p>
+            <button type="button" class="btn-primary" id="fortalecimientoReintentar" hidden>Volver a cargar</button>
+
+            <aside class="laboratorio-nia" id="laboratorioNia" aria-label="Orientación de NIA" hidden>
+                <img src="/img/nia.png" alt="NIA, asistente virtual de Misión IA">
+                <button id="fortalecimientoEscuchar" type="button" aria-label="Escuchar a NIA" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3zm13 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg>
+                </button>
+            </aside>
+
+            <div id="fortalecimientoContenido" hidden>
+                <section class="fortalecimiento-juego" id="fortalecimientoJuego" aria-labelledby="fortalecimientoTituloActividad" hidden>
+                    <div class="laboratorio-panel fortalecimiento-pregunta">
+                        <h2 class="fortalecimiento-etiqueta" id="fortalecimientoTituloActividad" tabindex="-1"></h2>
+                        <p id="fortalecimientoConsigna"></p>
+                    </div>
+                    <form class="fortalecimiento-formulario" id="fortalecimientoFormulario">
+                        <fieldset id="fortalecimientoRespuesta">
+                            <legend class="laboratorio-solo-lector" id="fortalecimientoTipo"></legend>
+                            <div id="fortalecimientoCampos"></div>
+                        </fieldset>
+                        <button class="btn-primary" type="submit" id="fortalecimientoResponder" disabled>Confirmar</button>
+                    </form>
+                    <div class="fortalecimiento-retro" id="fortalecimientoRetro" hidden>
+                        <div role="status">
+                            <h3 id="fortalecimientoRetroTitulo"></h3>
+                            <p id="fortalecimientoRetroTexto"></p>
+                        </div>
+                        <button class="btn-primary" id="fortalecimientoSiguiente" type="button">Continuar</button>
+                    </div>
+                    <details class="laboratorio-consejos">
+                        <summary>Consejos de NIA</summary>
+                        <p id="fortalecimientoOrientacion"></p>
+                        <p id="laboratorioImportancia"></p>
+                        <ul id="laboratorioConsejos"></ul>
+                    </details>
+                </section>
+
+                <section class="fortalecimiento-final" id="fortalecimientoFinal" aria-labelledby="fortalecimientoResultado" hidden>
+                    <div class="laboratorio-resultado-cuerpo">
+                        <div class="laboratorio-panel laboratorio-resultado-panel">
+                            <p class="fortalecimiento-etiqueta">Práctica completada</p>
+                            <h2 id="fortalecimientoResultado" tabindex="-1"></h2>
+                            <dl class="laboratorio-resultado-datos">
+                                <div><dt>Habilidad trabajada</dt><dd id="fortalecimientoHabilidadFinal"></dd></div>
+                                <div><dt>Indicador inicial del diagnóstico</dt><dd id="fortalecimientoIndicadorFinal"></dd></div>
+                                <div><dt>Puntaje de práctica</dt><dd id="fortalecimientoPuntosFinal"></dd></div>
+                                <div><dt>Actividades completadas</dt><dd id="fortalecimientoActividadesFinal"></dd></div>
+                            </dl>
+                            <p class="fortalecimiento-insignia" id="fortalecimientoInsignia" hidden>✦ Insignia de dominio excelente</p>
+                        </div>
+                        <p class="laboratorio-resultado-consejo" id="fortalecimientoMensajeFinal"></p>
+                    </div>
+                    <aside class="laboratorio-nia laboratorio-nia-resultado" aria-label="NIA">
+                        <img src="/img/nia.png" width="240" height="308" alt="NIA, asistente virtual de Misión IA">
+                        <button id="fortalecimientoEscucharFinal" type="button" aria-label="Escuchar a NIA" hidden>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3zm13 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg>
+                        </button>
+                    </aside>
+                </section>
+            </div>
+            <nav class="laboratorio-navegacion" aria-label="Navegación del laboratorio">
+                <a class="enlace-inicio" id="laboratorioVolver" href="/ruta?vista=campus">Volver al campus</a>
+                <button class="btn-primary" id="fortalecimientoRepetir" type="button" hidden>Repetir práctica</button>
+                <div th:replace="~{sesion :: cierre(true)}"></div>
+            </nav>
+        </div>
+    </main>
+
+    <dialog class="laboratorio-salida" id="laboratorioSalida" aria-labelledby="laboratorioSalidaTitulo"
+            aria-describedby="laboratorioSalidaMensaje">
+        <span aria-hidden="true">⚠</span>
+        <h2 id="laboratorioSalidaTitulo">¿Volver al campus?</h2>
+        <p id="laboratorioSalidaMensaje">Podrías perder la respuesta que aún no has guardado. Las actividades ya confirmadas se conservan.</p>
+        <form method="dialog">
+            <button class="btn-primary" value="campus">Volver al campus</button>
+            <button class="btn-primary" value="seguir" autofocus>Seguir misión</button>
+        </form>
+    </dialog>
+
+    <dialog class="fortalecimiento-splash" id="fortalecimientoSplash" aria-labelledby="fortalecimientoSplashTitulo">
+        <span class="fortalecimiento-premio-icono" id="fortalecimientoSplashIcono" aria-hidden="true"></span>
+        <p class="fortalecimiento-etiqueta">Práctica completada</p>
+        <h2 id="fortalecimientoSplashTitulo"></h2>
+        <p id="fortalecimientoSplashPuntos"></p>
+        <form method="dialog">
+            <button class="btn-primary" type="submit" autofocus>Continuar</button>
+        </form>
+    </dialog>
+</body>
+</html>

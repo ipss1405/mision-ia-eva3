@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Punto 11 · Pageable | Misión IA EVA 3</title>
+<style>body{font:1rem/1.6 system-ui;max-width:58rem;margin:3rem auto;padding:0 1rem;color:#172337}pre{background:#edf2f8;padding:1rem;overflow:auto}code{font-family:ui-monospace,monospace}th,td{text-align:left;padding:.4rem .8rem;border-bottom:1px solid #ccd7e6}</style>
+<main>
+<h1>Punto 11 · Paginación en base de datos</h1>
+<p>El historial docente ya utilizaba <code>Pageable</code> y enlaces Thymeleaf. Ese patrón se reutilizó en los dos bancos docentes y en Resultados de estudiantes, con 12 filas por página.</p>
+<pre>Antes    Repositorio → todas las filas → JavaScript filtra y recorta
+Después  Solicitud GET → filtros → repositorio + Pageable
+                       → Page con filas y totales → Thymeleaf</pre>
+<pre><code>var pagina = seguimiento.estudiantes(buscar,
+        PageRequest.of(Math.max(0, page), 12, Sort.by("nombre", "id")));
+modelo.addAttribute("pagina", pagina);
+modelo.addAttribute("estudiantes", pagina.getContent());</code></pre>
+<table>
+<thead><tr><th>Listado</th><th>Búsqueda y filtros</th><th>Orden</th></tr></thead>
+<tbody>
+<tr><td>Diagnóstico</td><td>Título y enunciado, habilidad y estado</td><td>ID ascendente</td></tr>
+<tr><td>Fortalecimiento</td><td>Consigna, habilidad, nivel, tipo y estado</td><td>ID descendente</td></tr>
+<tr><td>Resultados</td><td>Nombre y correo, rol estudiante</td><td>Nombre e ID ascendentes</td></tr>
+</tbody></table>
+<p>La búsqueda exige que coincidan todos los términos, independientemente del orden. En diagnóstico y estudiantes, los filtros se aplican en SQL antes de <code>OFFSET/FETCH</code>. La normalización SQL cubre mayúsculas, diacríticos latinos habituales y marcas combinantes del bloque U+0300–U+036F.</p>
+<p>En fortalecimiento, la consigna se conserva dentro del JSON en un LOB. Al buscar texto, se consultan candidatos con una proyección de ID y JSON, se decodifica la consigna y se pagina en base de datos por los IDs coincidentes. La búsqueda requiere leer los candidatos del filtro estructurado y excluye las soluciones de la comparación. Este enfoque conserva el esquema y evita funciones JSON específicas de un motor.</p>
+<p>Los enlaces conservan filtros y términos. Los formularios omiten el número de página para empezar de nuevo. Los controles se muestran cuando hay más de una página. JavaScript mantiene la búsqueda al escribir y los cambios de selector, delegando el filtrado y la paginación al servidor.</p>
+<h2>Verificación y rúbrica</h2>
+<p><code>SeguimientoPaginadoTest</code> cubre búsquedas con tildes y mayúsculas, filtros combinados y coincidencias repartidas en dos páginas. <code>BancoFortalecimientoTest</code> conserva la comprobación de 72 archivadas y verifica que se rendericen 12 en la primera página.</p>
+<p>La suite completó 49 pruebas sin fallos. El registro <code>target/punto1112-pruebas.log</code> contiene las sentencias H2 con <code>OFFSET/FETCH</code> y el resultado de las pruebas.</p>
+<p>La separación entre el controlador, los servicios y el repositorio respalda la organización del código. La consulta paginada y los criterios previos a la paginación respaldan el manejo de listados.</p>
+</main>
+</html>

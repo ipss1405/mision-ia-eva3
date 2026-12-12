@@ -1,0 +1,382 @@
+.pagina-campus {
+    --campus-escena: url("/img/eva3/campus-tecnologico.webp");
+    --campus-menta: #9fffea;
+    --campus-blanco: #edf7f5;
+    --campus-borde: #9fffea59;
+    margin: 0;
+    min-height: 100vh;
+    color: var(--campus-blanco);
+    background: #0b2530;
+    display: block;
+    padding: 0;
+    isolation: isolate;
+}
+
+.pagina-campus::before {
+    position: fixed;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(180deg, #0b25302e 0%, transparent 28%, #0b253048 78%, #0b2530b0 100%),
+        var(--campus-escena) center 38% / cover no-repeat;
+    content: "";
+}
+
+@media (max-width: 768px) {
+    .pagina-campus {
+        --campus-escena: url("/img/eva3/campus-tecnologico-movil.webp");
+    }
+}
+
+.campus-cabecera, .campus {
+    width: min(calc(100% - 32px), 1000px);
+    margin-inline: auto;
+}
+
+.campus-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    margin-top: 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--campus-borde);
+    border-radius: 13px;
+    background: #0b2530ed;
+}
+
+.campus-marca {
+    margin: 0;
+    font-weight: 900;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.campus-marca span {
+    display: block;
+    color: var(--campus-menta);
+    font-size: .67rem;
+}
+
+.campus-cuenta, .campus-perfil {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+}
+
+.pagina-campus :is(.btn-primary, .sesion-cierre button) {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: fit-content;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 30px;
+    padding: 3px 8px;
+    font: 800 .69rem / 1.15 "Segoe UI", Arial, sans-serif;
+    letter-spacing: .025em;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.pagina-campus p:not(.campus-marca) {
+    color: var(--campus-blanco);
+    font-size: .9rem;
+    line-height: 1.4;
+}
+
+.campus-estudiante {
+    max-width: 32ch;
+    overflow-wrap: anywhere;
+    font-size: .9rem;
+}
+
+.campus {
+    padding-block: 16px 24px;
+}
+
+.campus-bienvenida {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    margin-bottom: 14px;
+}
+
+.campus-bienvenida > div:first-child {
+    width: min(100%, 360px);
+    align-self: flex-start;
+    padding: 8px 10px;
+    border-inline-start: 2px solid #28d9b4;
+    border-radius: 0 7px 7px 0;
+    background: linear-gradient(90deg, #0b2530ed, #0b2530b8 88%, #0b253078);
+    text-shadow: 0 1px 4px #04151d;
+}
+
+.campus-bienvenida h1 {
+    margin: 0 0 4px;
+    font-size: clamp(1.3rem, 3vw, 1.95rem);
+    line-height: 1.08;
+}
+
+.campus-bienvenida p, .campus-zona p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.campus-nia {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+    gap: 8px;
+}
+
+.campus-nia-retrato {
+    position: relative;
+    flex: 0 0 clamp(124px, 15vw, 168px);
+    padding-inline-end: 12px;
+}
+
+.campus-nia-retrato img {
+    display: block;
+    width: 100%;
+    height: auto;
+    filter: drop-shadow(0 3px 9px #0b2530a8);
+}
+
+.campus-dialogo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.campus-nia-retrato button:not([hidden]) {
+    position: absolute;
+    inset-block-start: 7%;
+    inset-inline-end: 0;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--campus-blanco);
+    font-size: .85rem;
+    cursor: pointer;
+}
+
+.campus-nia-retrato button span {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--campus-menta);
+    border-radius: 6px;
+    background: #0b2530;
+    box-shadow: 0 2px 8px #04151db3;
+}
+
+.campus-nia-retrato button svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.campus-nia-retrato button:hover span {
+    background: #0b2530a0;
+}
+
+.campus-zonas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 10px;
+    width: min(100%, 660px);
+    margin: 0 auto;
+    padding: 0;
+    list-style: none;
+}
+
+.campus-zona {
+    position: relative;
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 4px 9px;
+    align-content: start;
+    padding: 11px;
+    border: 1px solid var(--campus-borde);
+    border-radius: 11px;
+    background: #0b2530ed;
+    transition: border-color .18s, box-shadow .18s;
+}
+
+.campus-zona:focus-within, .campus-zona:hover {
+    border-color: #9fffea;
+    box-shadow: 0 0 12px #28d9b43b;
+}
+
+.campus-zona.campus-recomendada {
+    border-color: #ffbf69;
+}
+
+.campus-icono {
+    grid-row: span 2;
+    align-self: center;
+    width: 30px;
+    height: 30px;
+    color: var(--campus-menta);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.campus-zona h2 {
+    margin: 0;
+    color: var(--campus-blanco);
+    font-size: 1rem;
+}
+
+.campus-zona :is(a, button), .campus-estado {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 4px;
+}
+
+.campus-estado {
+    color: #c4deda;
+    font-size: .82rem;
+}
+
+.campus-requisito {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    color: #ffdbab;
+    line-height: 1.35;
+}
+
+.campus-requisito-reservado {
+    visibility: hidden;
+}
+
+.campus-requisito svg {
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+}
+
+.campus-perfil {
+    justify-content: center;
+    margin-top: 14px;
+    padding: 8px 10px 12px;
+    border: 1px solid var(--campus-borde);
+    border-radius: 10px;
+    background: #0b2530eb;
+}
+
+.campus-perfil p {
+    flex-basis: 100%;
+    text-align: center;
+    margin: 0;
+    font-size: .85rem;
+}
+
+.pagina-campus :is(a, button):focus-visible {
+    outline: 2px solid var(--campus-menta);
+    outline-offset: 3px;
+}
+
+@media (min-width: 1280px) {
+    .campus-bienvenida {
+        min-height: 120px;
+    }
+}
+
+@media (min-width: 1120px) {
+    .campus {
+        position: relative;
+    }
+
+    .campus-bienvenida {
+        position: static;
+    }
+
+    .campus-nia-retrato {
+        position: absolute;
+        inset-block-end: 83px;
+        inset-inline-end: clamp(-72px, calc((100% - 100vw) / 2 + 24px), 0px);
+        width: clamp(175px, 15vw, 292px);
+        padding-inline-end: 0;
+    }
+
+    .campus:has(.campus-perfil p) .campus-nia-retrato {
+        inset-block-end: 105px;
+    }
+}
+
+@media (max-width: 680px) {
+    .pagina-campus :is(.btn-primary, .sesion-cierre button) {
+        min-height: 36px;
+        padding-inline: 7px;
+    }
+
+    .pagina-campus :is(.btn-primary, .sesion-cierre button)::after {
+        position: absolute;
+        inset: -4px 0;
+        content: "";
+    }
+
+    .pagina-campus::before {
+        background-position: center top;
+        background-size: 100% 100%, auto 560px;
+    }
+
+    .campus-estudiante {
+        flex-basis: 100%;
+    }
+
+    .campus-bienvenida {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+}
+
+@media (max-width: 360px) {
+    @media (max-width: 768px) {
+    .pagina-campus {
+        --campus-escena: url("/img/eva3/campus-tecnologico-movil.webp");
+    }
+}
+
+.campus-cabecera, .campus {
+        width: calc(100% - 20px);
+    }
+
+    .campus-zona {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .campus-icono {
+        grid-row: auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .campus-zona { transition: none; }
+}

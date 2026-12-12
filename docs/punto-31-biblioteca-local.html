@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Punto 31 · Biblioteca local | Misión IA EVA 3</title>
+<style>
+html { color-scheme: dark; }
+body { margin: 2rem auto; width: min(62rem, calc(100% - 2rem)); background: #0b2530; color: #edf7f5; font: 1rem/1.6 system-ui, sans-serif; }
+h1,h2,a { color: #9fffea; }
+code { color: #ffbf69; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+<h1>Punto 31 · Ambiente local completo</h1>
+<p>Ejecutar <code>.\iniciar-local.ps1 -Biblioteca</code> desde EVA 3 para iniciar en una terminal interactiva. El lanzador comprueba los puertos 8080 y 27018, y se detiene si están ocupados. La aplicación escucha en <code>127.0.0.1:8080</code> con los perfiles <code>demo-local,biblioteca</code>. Conserva H2 permanente y <code>ddl-auto=validate</code>. MongoDB escucha en <code>127.0.0.1:27018</code> y utiliza la base <code>misionia_biblioteca_dev</code>.</p>
+<h2>Herramientas, protección y persistencia</h2>
+<p>MongoDB Community 8.0.38 y mongosh 2.14.3 se reutilizan desde los portátiles existentes. El lanzador copia los binarios necesarios a <code>%LOCALAPPDATA%\MisionIA\EVA3\bin</code> y comprueba sus huellas en la primera copia. El directorio de datos habitual es <code>%LOCALAPPDATA%\MisionIA\EVA3\mongo-dev\datos</code>. Las credenciales generadas se conservan cifradas con DPAPI bajo el perfil de Windows. Conservar el directorio y sus credenciales permite reabrir la biblioteca con la misma cuenta de Windows.</p>
+<p>El servidor exige autenticación y escucha solo en loopback. Spring Boot se conecta con una cuenta limitada a lectura, inserción y actualización de apuntes y lectura e inserción de vínculos de identidad. Una cuenta administrativa separada ejecuta el <a href="mongodb-inicializacion.js">inicializador de la colección, validador e índices</a> y gestiona el cierre. El lanzador prepara las variables del proceso local y la aplicación exige una conexión directa autenticada a los puertos de loopback autorizados.</p>
+<p>En Biblioteca local, cada identificador relacional se enlaza antes del primer uso con una huella del identificador, el correo y el hash BCrypt de la cuenta. La base documental conserva el vínculo y bloquea el acceso ante una discrepancia o ante apuntes preexistentes sin vínculo. Esta medida también bloquea la Biblioteca si se cambia la contraseña o el correo de la cuenta. Para recuperar acceso se requiere verificar la identidad y reconciliarla deliberadamente. Conviene respaldar H2 y el directorio MongoDB como pareja con ambos servicios detenidos.</p>
+<h2>Cierre y otros perfiles</h2>
+<p>Presionar Ctrl+C en la terminal del lanzador. El procedimiento espera el cierre de Spring Boot y solicita el cierre administrativo de MongoDB. Los registros confirman la terminación de ambos. Se conserva <code>.\mvnw.cmd spring-boot:run</code> para H2 sin Biblioteca y <code>.\iniciar-prod.ps1 -Biblioteca</code> para Supabase y Atlas.</p>
+<h2>Pruebas y mediciones</h2>
+<p>El ensayo generó una H2 sin filas a partir del esquema migrado y levantó una instancia autenticada de MongoDB separada. La opción <code>-Prueba punto31</code> usa H2 y MongoDB en <code>target/biblioteca-local-punto31</code> y los puertos 18089 y 27028. Reproduce la configuración dev con archivos aislados. La suite habitual para el perfil <code>biblioteca-test</code> sigue usando <code>misionia_biblioteca_test</code>.</p>
+<p>Se verificaron creación, consulta, edición, archivado, persistencia tras reiniciar, recuperación y privacidad entre cuentas. MongoDB rechazó tanto la lectura anónima como el borrado con la cuenta de aplicación. El mismo ID y correo con un hash BCrypt distinto produjeron HTTP 403. Pasaron 11 pruebas automatizadas enfocadas. El <a href="verificar-biblioteca-local.mjs">recorrido HTTP reproducible</a> ofrece las fases <code>crear</code>, <code>reinicio</code> e <code>identidad</code> para dos cuentas sintéticas. La última fase requiere alterar el hash solo en H2 de ensayo tras detener el servicio.</p>
+<p>Medición puntual durante el ensayo: Spring Boot usó aproximadamente 342 MiB de memoria residente y MongoDB 144 MiB. Los datos y el journal ocuparon aproximadamente 200 MiB. Los binarios copiados ocupan aproximadamente 270 MiB. La caché de WiredTiger quedó configurada en 0,5 GiB.</p>
+<p>El 11 de diciembre de 2026, el registro de MongoDB habitual confirmó el arranque en 27018, la creación de las colecciones de apuntes e identidades y el cierre ordenado. El recorrido funcional del CRUD y reinicio se verificó en la copia aislada descrita arriba. La prueba con Internet completamente desconectado sigue pendiente de evidencia.</p>
+</main>
+</body>
+</html>

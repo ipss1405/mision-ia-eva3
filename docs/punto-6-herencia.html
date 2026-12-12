@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Misión IA EVA 3 · Punto 6 · Herencia JPA</title>
+<style>
+body { margin: 2rem auto; padding: 0 1rem; max-width: 68rem; color: #18212f; background: #f8fafc; font: 1rem/1.55 system-ui, sans-serif; }
+h1, h2, h3 { line-height: 1.2; }
+section { margin-block: 2rem; }
+pre { overflow: auto; padding: 1rem; background: #142033; color: #f3f6fa; border-radius: .4rem; }
+summary { cursor: pointer; font-weight: 650; padding-block: .4rem; }
+table { width: 100%; border-collapse: collapse; background: white; }
+th, td { text-align: left; padding: .55rem; border-bottom: 1px solid #dce3ec; }
+</style>
+</head>
+<body><main>
+<h1>Misión IA EVA 3 · Punto 6 de 36</h1>
+<p>Herencia JPA con EvaluacionEstudiante y JOINED</p>
+<section>
+<h2>Herencia, clase abstracta y polimorfismo</h2>
+<p><code>EvaluacionEstudiante</code> es una clase abstracta porque cada evaluación guardada es un diagnóstico o una práctica. En Java, <code>extends</code> permite que ambas clases compartan el UUID, el propietario y las fechas. La identidad persistente y el estado común se almacenan en la raíz. El puntaje y las reglas de finalización siguen en cada subtipo.</p>
+<p>Con <code>@MappedSuperclass</code>, las entidades heredan mapeos cuyos campos se guardan en sus propias tablas. Con <code>@Entity</code> y <code>@Inheritance</code>, existe una raíz consultable. El polimorfismo permite recuperar diagnósticos y prácticas en una misma consulta por estudiante.</p>
+<table><thead><tr><th scope="col">Estrategia</th><th scope="col">Aplicación al proyecto</th></tr></thead><tbody>
+<tr><td>SINGLE_TABLE</td><td>Una tabla y un discriminador. Mezclaría puntajes, reglas y columnas de ambos subtipos.</td></tr>
+<tr><td>JOINED</td><td>Una tabla raíz y dos tablas concretas. La PK de cada subtipo es FK a la raíz. Conserva los UUID y permite mantener las referencias a diagnósticos y prácticas concretos.</td></tr>
+<tr><td>TABLE_PER_CLASS</td><td>Los campos comunes se repiten en las tablas concretas. La consulta polimórfica combina resultados mediante una unión y requiere IDs únicos en la jerarquía.</td></tr>
+</tbody></table>
+</section>
+<section>
+<h2>Diagramas de clases y tablas</h2>
+<h3>Clases</h3>
+<pre>Antes
+IntentoDiagnostico             PracticaFortalecimiento
+UUID, propietario, fechas      UUID, propietario, fechas
+
+Después
+              EvaluacionEstudiante (abstracta)
+                 UUID, propietario, fechas
+                         ▲       ▲
+              extends ───┘       └─── extends
+   IntentoDiagnostico              PracticaFortalecimiento
+   puntajeJuego y completado       puntaje y regla por fechaFin</pre>
+<h3>Tablas</h3>
+<pre>Antes
+usuario ← propietario ─ intento_diagnostico ← diagnostico_id ─ practica_fortalecimiento
+usuario ← propietario ─ practica_fortalecimiento
+respuesta_intento → intento_diagnostico
+respuesta_fortalecimiento → practica_fortalecimiento
+
+Después
+usuario ← propietario ─ evaluacion_estudiante (UUID, tipo, fechas)
+                         ↑ PK/FK                 ↑ PK/FK
+                    intento_diagnostico ←── practica_fortalecimiento
+                               diagnostico_id
+respuesta_intento → intento_diagnostico
+respuesta_fortalecimiento → practica_fortalecimiento</pre>
+</section>
+<section>
+<h2>Archivo de implementación</h2>
+<details><summary>Antes · fragmentos de los mapeos concretos</summary><pre><code>public class IntentoDiagnostico {
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+    private LocalDateTime fechaInicio = LocalDateTime.now();
+    private LocalDateTime fechaFin;
+}
+
+public class PracticaFortalecimiento {
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "diagnostico_id", nullable = false)
+    private IntentoDiagnostico diagnostico;
+}</code></pre></details>
+<details><summary>Después · EvaluacionEstudiante.java</summary><pre><code>package cl.ipss.misionia.entity;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+import jakarta.persistence.CheckConstraint;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.DiscriminatorColumn;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.Inheritance;
+import jakarta.persistence.InheritanceType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "evaluacion_estudiante", indexes = @Index(name = "idx_evaluacion_historial",
+        columnList = "propietario_id, fecha_inicio, id"), check = {
+            @CheckConstraint(name = "ck_evaluacion_tipo", constraint = "tipo IN ('DIAGNOSTICO', 'PRACTICA')"),
+            @CheckConstraint(name = "ck_evaluacion_practica_datos", constraint =
+                    "tipo &lt;&gt; 'PRACTICA' OR (propietario_id IS NOT NULL AND fecha_inicio IS NOT NULL)")
+        })
+@Inheritance(strategy = InheritanceType.JOINED)
+@DiscriminatorColumn(name = "tipo", length = 16)
+public abstract class EvaluacionEstudiante {
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "propietario_id")
+    private Usuario propietario;
+
+    @Column(name = "fecha_inicio")
+    private LocalDateTime fechaInicio = LocalDateTime.now();
+
+    @Column(name = "fecha_fin")
+    private LocalDateTime fechaFin;
+
+    protected EvaluacionEstudiante() {}
+
+    protected EvaluacionEstudiante(Usuario propietario) {
+        this.propietario = propietario;
+    }
+
+    public UUID getId() { return id; }
+    public Usuario getPropietario() { return propietario; }
+    public LocalDateTime getFechaFin() { return fechaFin; }
+
+    protected void registrarFechaFin() {
+        fechaFin = LocalDateTime.now();
+    }
+}</code></pre></details>
+<details><summary>Después · IntentoDiagnostico.java</summary><pre><code>package cl.ipss.misionia.entity;
+
+import java.util.Map;
+
+import jakarta.persistence.DiscriminatorValue;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Lob;
+
+@Entity
+@DiscriminatorValue("DIAGNOSTICO")
+public class IntentoDiagnostico extends EvaluacionEstudiante {
+
+    private boolean completado;
+    private int puntajeJuego;
+    private int respuestasCorrectas;
+    private int mejorRacha;
+    private int razonamientoLogico;
+    private int pensamientoCritico;
+    private int verificacionInformacion;
+    private int resolucionProblemas;
+    private int autonomiaIa;
+    @Lob
+    private String desafiosJson;
+
+    protected IntentoDiagnostico() {}
+
+    public IntentoDiagnostico(String desafiosJson, Usuario propietario) {
+        super(propietario);
+        this.desafiosJson = desafiosJson;
+    }
+
+    public boolean isCompletado() { return completado; }
+    public int getPuntajeJuego() { return puntajeJuego; }
+    public int getRespuestasCorrectas() { return respuestasCorrectas; }
+    public int getMejorRacha() { return mejorRacha; }
+    public String getDesafiosJson() { return desafiosJson; }
+
+    public int puntos(Habilidad habilidad) {
+        return switch (habilidad) {
+            case RAZONAMIENTO_LOGICO -&gt; razonamientoLogico;
+            case PENSAMIENTO_CRITICO -&gt; pensamientoCritico;
+            case VERIFICACION_INFORMACION -&gt; verificacionInformacion;
+            case RESOLUCION_PROBLEMAS -&gt; resolucionProblemas;
+            case AUTONOMIA_IA -&gt; autonomiaIa;
+        };
+    }
+
+    public void completar(int puntaje, int correctas, int racha, Map&lt;Habilidad, Integer&gt; puntos) {
+        puntajeJuego = puntaje;
+        respuestasCorrectas = correctas;
+        mejorRacha = racha;
+        razonamientoLogico = puntos.getOrDefault(Habilidad.RAZONAMIENTO_LOGICO, 0);
+        pensamientoCritico = puntos.getOrDefault(Habilidad.PENSAMIENTO_CRITICO, 0);
+        verificacionInformacion = puntos.getOrDefault(Habilidad.VERIFICACION_INFORMACION, 0);
+        resolucionProblemas = puntos.getOrDefault(Habilidad.RESOLUCION_PROBLEMAS, 0);
+        autonomiaIa = puntos.getOrDefault(Habilidad.AUTONOMIA_IA, 0);
+        registrarFechaFin();
+        completado = true;
+    }
+}</code></pre></details>
+<details><summary>Después · PracticaFortalecimiento.java</summary><pre><code>package cl.ipss.misionia.entity;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+import jakarta.persistence.*;
+
+@Entity
+@DiscriminatorValue("PRACTICA")
+@Table(name = "practica_fortalecimiento", uniqueConstraints =
+        @UniqueConstraint(columnNames = {"diagnostico_id", "ronda"}))
+public class PracticaFortalecimiento extends EvaluacionEstudiante {
+    public static final int TOTAL_ACTIVIDADES = 4;
+    public static final int PUNTOS_POR_ACIERTO = 25;
+
+    public enum Nivel {
+        INICIAL("Inicial"), INTERMEDIO("Intermedio"), AVANZADO("Avanzado"), EXPERTO("Experto");
+
+        private final String etiqueta;
+
+        Nivel(String etiqueta) { this.etiqueta = etiqueta; }
+        public String getEtiqueta() { return etiqueta; }
+
+        public static Nivel paraPorcentaje(int porcentaje) {
+            if (porcentaje &lt; 40) {
+                return INICIAL;
+            }
+            if (porcentaje &lt; 70) {
+                return INTERMEDIO;
+            }
+            return porcentaje &lt; 100 ? AVANZADO : EXPERTO;
+        }
+    }
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "diagnostico_id", nullable = false)
+    private IntentoDiagnostico diagnostico;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
+    private Habilidad habilidad;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private Nivel nivel;
+
+    @Column(nullable = false)
+    private int porcentajeInicial;
+
+    @Column(nullable = false)
+    private int ronda;
+
+    @Column(nullable = false)
+    private int puntaje;
+
+    @Column(nullable = false)
+    private boolean insignia;
+
+    @Lob
+    @Column(nullable = false)
+    private String actividadesJson;
+
+    @ElementCollection
+    @CollectionTable(name = "respuesta_fortalecimiento",
+            joinColumns = @JoinColumn(name = "practica_id"))
+    @OrderColumn(name = "orden")
+    private List&lt;RespuestaFortalecimiento&gt; respuestas = new ArrayList&lt;&gt;();
+
+    protected PracticaFortalecimiento() {}
+
+    public PracticaFortalecimiento(Usuario propietario, IntentoDiagnostico diagnostico,
+            Habilidad habilidad, int porcentajeInicial, Nivel nivel, int ronda, String actividadesJson) {
+        super(Objects.requireNonNull(propietario));
+        this.diagnostico = diagnostico;
+        this.habilidad = habilidad;
+        this.porcentajeInicial = porcentajeInicial;
+        this.nivel = nivel;
+        this.ronda = ronda;
+        this.actividadesJson = actividadesJson;
+    }
+
+    public IntentoDiagnostico getDiagnostico() { return diagnostico; }
+    public Habilidad getHabilidad() { return habilidad; }
+    public Nivel getNivel() { return nivel; }
+    public int getPorcentajeInicial() { return porcentajeInicial; }
+    public int getRonda() { return ronda; }
+    public int getPuntaje() { return puntaje; }
+    public boolean tieneInsignia() { return insignia; }
+    public boolean estaCompletada() { return getFechaFin() != null; }
+    public String getActividadesJson() { return actividadesJson; }
+    public int cantidadRespondidas() { return respuestas.size(); }
+    public RespuestaFortalecimiento ultimaRespuesta() { return respuestas.getLast(); }
+
+    public void registrarRespuesta(String respuesta, boolean correcta) {
+        respuestas.add(new RespuestaFortalecimiento(respuesta, correcta));
+        if (correcta) {
+            puntaje += PUNTOS_POR_ACIERTO;
+        }
+        if (respuestas.size() == TOTAL_ACTIVIDADES) {
+            registrarFechaFin();
+            insignia = puntaje == TOTAL_ACTIVIDADES * PUNTOS_POR_ACIERTO;
+        }
+    }
+}</code></pre></details>
+<details><summary>Consulta polimórfica real · EvaluacionEstudianteRepository.java</summary><pre><code>package cl.ipss.misionia.repository;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
+
+import cl.ipss.misionia.dto.EvaluacionHistorial;
+import cl.ipss.misionia.entity.EvaluacionEstudiante;
+
+public interface EvaluacionEstudianteRepository extends Repository&lt;EvaluacionEstudiante, UUID&gt; {
+    @Transactional(readOnly = true)
+    @Query("""
+            select new cl.ipss.misionia.dto.EvaluacionHistorial(e.id,
+                case when type(e) = IntentoDiagnostico then 'DIAGNOSTICO' else 'PRACTICA' end,
+                e.fechaInicio, e.fechaFin)
+            from EvaluacionEstudiante e
+            where e.propietario.id = :propietarioId
+            order by e.fechaInicio desc nulls last, e.id desc
+            """)
+    List&lt;EvaluacionHistorial&gt; buscarHistorialPorPropietario(@Param("propietarioId") Long propietarioId);
+}</code></pre></details>
+<details><summary>Proyección de lectura · EvaluacionHistorial.java</summary><pre><code>package cl.ipss.misionia.dto;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+public record EvaluacionHistorial(UUID id, String tipo, LocalDateTime fechaInicio, LocalDateTime fechaFin) {}</code></pre></details>
+<p>La consulta devuelve ID, tipo y fechas, filtra por propietario y desempata por UUID. La proyección se usa en pruebas de integración. No tiene endpoint ni pantalla.</p>
+</section>
+<section>
+<h2>Migración y respaldo</h2>
+<p>El 11 de diciembre de 2026 se promovió la copia migrada como H2 permanente de EVA 3. El <a href="ensayo-migracion-h2-2026-12-11.md">informe vigente</a> conserva las huellas, recuentos, pruebas de acceso y restauración. Las cifras y el puerto de esta sección corresponden al ensayo anterior sobre otra copia.</p>
+<p>Tomcat y Hikari cerraron de forma ordenada. Se restauró el ZIP del punto 5 en una carpeta aparte y se comprobó la igualdad byte a byte. V006 se aplicó en otra copia. La prevalidación encontró cero UUID en común y cero referencias huérfanas. Se conservaron los 21 intentos sin propietario y las dos capturas diagnósticas nulas. Los campos que son obligatorios en una práctica se protegen mediante una restricción por subtipo.</p>
+<p>Las 140 filas raíz corresponden a 123 intentos y 17 prácticas. Las huellas se calcularon sobre todas las columnas históricas, uniendo los campos trasladados a la raíz. No se exportó el contenido de las respuestas ni de las capturas al informe.</p>
+<table><thead><tr><th scope="col">Tabla histórica</th><th scope="col">Antes</th><th scope="col">Después</th><th scope="col">Huella</th></tr></thead><tbody><tr><td><code>actividad_fortalecimiento</code></td><td>81</td><td>81</td><td>Igual</td></tr>
+<tr><td><code>desafio</code></td><td>11</td><td>11</td><td>Igual</td></tr>
+<tr><td><code>intento_diagnostico</code></td><td>123</td><td>123</td><td>Igual</td></tr>
+<tr><td><code>mision_ia_migracion</code></td><td>3</td><td>3</td><td>Igual</td></tr>
+<tr><td><code>practica_fortalecimiento</code></td><td>17</td><td>17</td><td>Igual</td></tr>
+<tr><td><code>registro_auditoria</code></td><td>0</td><td>0</td><td>Igual</td></tr>
+<tr><td><code>respuesta_fortalecimiento</code></td><td>57</td><td>57</td><td>Igual</td></tr>
+<tr><td><code>respuesta_intento</code></td><td>481</td><td>481</td><td>Igual</td></tr>
+<tr><td><code>usuario</code></td><td>63</td><td>63</td><td>Igual</td></tr></tbody></table>
+<details><summary>V006__evaluacion_estudiante_joined.sql</summary><pre><code>-- Aplicar solo sobre una copia respaldada, después de verificar UUID, referencias y nulabilidad.
+CREATE TABLE evaluacion_estudiante (
+    id UUID NOT NULL PRIMARY KEY,
+    tipo VARCHAR(16) NOT NULL,
+    propietario_id BIGINT,
+    fecha_inicio TIMESTAMP(6),
+    fecha_fin TIMESTAMP(6),
+    CONSTRAINT fk_evaluacion_propietario FOREIGN KEY (propietario_id) REFERENCES usuario (id),
+    CONSTRAINT ck_evaluacion_tipo CHECK (tipo IN ('DIAGNOSTICO', 'PRACTICA')),
+    CONSTRAINT ck_evaluacion_practica_datos CHECK (
+        tipo &lt;&gt; 'PRACTICA' OR (propietario_id IS NOT NULL AND fecha_inicio IS NOT NULL)
+    )
+);
+
+INSERT INTO evaluacion_estudiante (id, tipo, propietario_id, fecha_inicio, fecha_fin)
+SELECT id, 'DIAGNOSTICO', propietario_id, fecha_inicio, fecha_fin FROM intento_diagnostico
+UNION ALL
+SELECT id, 'PRACTICA', propietario_id, fecha_inicio, fecha_fin FROM practica_fortalecimiento;
+
+ALTER TABLE intento_diagnostico ADD CONSTRAINT fk_intento_evaluacion
+    FOREIGN KEY (id) REFERENCES evaluacion_estudiante (id);
+ALTER TABLE practica_fortalecimiento ADD CONSTRAINT fk_practica_evaluacion
+    FOREIGN KEY (id) REFERENCES evaluacion_estudiante (id);
+
+ALTER TABLE intento_diagnostico DROP COLUMN propietario_id, fecha_inicio, fecha_fin;
+ALTER TABLE practica_fortalecimiento DROP COLUMN propietario_id, fecha_inicio, fecha_fin;
+
+CREATE INDEX idx_evaluacion_historial ON evaluacion_estudiante (propietario_id, fecha_inicio, id);</code></pre></details>
+<details><summary>Verificación del respaldo y arranque</summary><pre><code>Cierre ordenado de Tomcat y Hikari para el PID 23460.
+Origen del punto 5: target\punto5-h2\validada\misionia.mv.db
+SHA-256 del origen tras el cierre: CF276513068F7D0947C8DDFDD5EA9FC5A0BE6FF3619EE4D7A1E9C20F7C439CD3
+Respaldo ZIP: target\punto6-h2\respaldo-punto5.zip
+Restauración verificada byte a byte: target\punto6-h2\restauracion\misionia.mv.db
+Copia migrada: target\punto6-h2\ensayo\misionia.mv.db
+V006 conservó el contenido completo de todas las tablas anteriores, reconstruyendo los campos trasladados.
+FK históricas conservadas, con las FK de propietario trasladadas a la raíz.
+Se verificó correspondencia exacta raíz/subtipo. No se reescribieron capturas ni UUID.
+Arranque con ddl-auto=validate y demo-local verificado en puerto local efímero. Login HTTP 200. Cierre ordenado y huellas verificadas otra vez antes de activar 8081.</code></pre></details>
+<details><summary>Prevalidación, huellas y claves anteriores</summary><pre><code>CONTROL|UUID compartidos entre subtipos|0
+CONTROL|prácticas sin diagnóstico o propietario válido|0
+CONTROL|propietarios distintos entre práctica y diagnóstico|0
+CONTROL|diagnósticos con referencia de propietario inválida|0
+CONTROL|respuestas diagnósticas huérfanas|0
+CONTROL|respuestas de práctica huérfanas|0
+CONTROL|diagnósticos sin propietario (nullable histórico)|21
+CONTROL|diagnósticos sin fecha de inicio (nullable histórico)|0
+CONTROL|diagnósticos sin captura (nullable histórico)|2
+DATA|ACTIVIDAD_FORTALECIMIENTO|81|1155fe57c74155ea317028e4f93da38a478d4b4a56652844eb399636640e1acf
+DATA|DESAFIO|11|8aa38a98adf1c0d6bebe602e5781ccb0397b76a5d5470cb05b64a2d9c3f77f4d
+DATA|INTENTO_DIAGNOSTICO|123|56d298cc38a554068ffb2775db35f83d03e8faad9419718fdaf0621e856c8538
+DATA|MISION_IA_MIGRACION|3|683eb332c0df9f2ab99b80517781ec4ec6646b4acc36f157fdc7318e5c23cc5f
+DATA|PRACTICA_FORTALECIMIENTO|17|4426be0b677b8f0226785a6dd709f5fc038938f19928f402ffbb75805f972197
+DATA|REGISTRO_AUDITORIA|0|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+DATA|RESPUESTA_FORTALECIMIENTO|57|ced698473fdd2380b1426eb71503e876a8eedeffa4c16e95671e38c77dac9077
+DATA|RESPUESTA_INTENTO|481|f81a34fb731a12df5dab88f74f463a3d469fb887069211243d2ae2274ade33f4
+DATA|USUARIO|63|7018a41b45e6568fbab320decd4af4a1dbc49da75a59dcfaeb144b63f2f5529e
+CONSTRAINT|ACTIVIDAD_FORTALECIMIENTO|CONSTRAINT_7|PRIMARY KEY
+CONSTRAINT|ACTIVIDAD_FORTALECIMIENTO|UK_ACTIVIDAD_FORTALECIMIENTO_CLAVE_SEMILLA|UNIQUE
+CONSTRAINT|DESAFIO|CK_DESAFIO_ORDEN_POSITIVO|CHECK
+CONSTRAINT|DESAFIO|CONSTRAINT_8|PRIMARY KEY
+CONSTRAINT|DESAFIO|UK82M9XGDGVCE0AFS8PGIJULRPI|UNIQUE
+FK|INTENTO_DIAGNOSTICO.PROPIETARIO_ID|USUARIO.ID|3
+CONSTRAINT|INTENTO_DIAGNOSTICO|CONSTRAINT_1|PRIMARY KEY
+CONSTRAINT|INTENTO_DIAGNOSTICO|FK19TICACI7YR6S5JJW42KD1GX|FOREIGN KEY
+CONSTRAINT|MISION_IA_MIGRACION|CONSTRAINT_8C|PRIMARY KEY
+FK|PRACTICA_FORTALECIMIENTO.DIAGNOSTICO_ID|INTENTO_DIAGNOSTICO.ID|3
+FK|PRACTICA_FORTALECIMIENTO.PROPIETARIO_ID|USUARIO.ID|3
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|CONSTRAINT_8A|PRIMARY KEY
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|FK8VW0J4YRRDLAKHHATOFSD3A8C|FOREIGN KEY
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|FKOXJRNG61QYQFYUEDX2LLSGDIT|FOREIGN KEY
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|UKIYH0Y9DXCJ236UI1J5K5QMXY8|UNIQUE
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|UK_PRACTICA_FORTALECIMIENTO_DIAGNOSTICO_RONDA|UNIQUE
+FK|REGISTRO_AUDITORIA.ACTOR_ID|USUARIO.ID|1
+CONSTRAINT|REGISTRO_AUDITORIA|CK_AUDITORIA_CAMPOS_NO_VACIOS|CHECK
+CONSTRAINT|REGISTRO_AUDITORIA|CK_AUDITORIA_OBJETO_POSITIVO|CHECK
+CONSTRAINT|REGISTRO_AUDITORIA|CONSTRAINT_23|PRIMARY KEY
+CONSTRAINT|REGISTRO_AUDITORIA|FK_AUDITORIA_ACTOR|FOREIGN KEY
+FK|RESPUESTA_FORTALECIMIENTO.PRACTICA_ID|PRACTICA_FORTALECIMIENTO.ID|3
+CONSTRAINT|RESPUESTA_FORTALECIMIENTO|CONSTRAINT_A|CHECK
+CONSTRAINT|RESPUESTA_FORTALECIMIENTO|CONSTRAINT_A0|PRIMARY KEY
+CONSTRAINT|RESPUESTA_FORTALECIMIENTO|FKE3MTNM6OOABV29F3NHCKYXV0H|FOREIGN KEY
+FK|RESPUESTA_INTENTO.INTENTO_ID|INTENTO_DIAGNOSTICO.ID|3
+CONSTRAINT|RESPUESTA_INTENTO|CONSTRAINT_D|PRIMARY KEY
+CONSTRAINT|RESPUESTA_INTENTO|FKDAT7WNVXUASFVQXS3P0QW4PJR|FOREIGN KEY
+CONSTRAINT|RESPUESTA_INTENTO|UK5I7LNREXGT7Y76WUF6LGJIE6G|UNIQUE
+CONSTRAINT|USUARIO|CONSTRAINT_2|PRIMARY KEY
+CONSTRAINT|USUARIO|UK2MLFR087GB1CE55F2J87O74T|UNIQUE</code></pre></details>
+<details><summary>Correspondencia, huellas y claves posteriores</summary><pre><code>CONTROL|raíces sin subtipo, con dos subtipos o tipo incorrecto|0
+CONTROL|diagnósticos sin raíz|0
+CONTROL|prácticas sin raíz o sin datos obligatorios|0
+CONTROL|filas raíz|140
+DATA|ACTIVIDAD_FORTALECIMIENTO|81|1155fe57c74155ea317028e4f93da38a478d4b4a56652844eb399636640e1acf
+DATA|DESAFIO|11|8aa38a98adf1c0d6bebe602e5781ccb0397b76a5d5470cb05b64a2d9c3f77f4d
+DATA|INTENTO_DIAGNOSTICO|123|56d298cc38a554068ffb2775db35f83d03e8faad9419718fdaf0621e856c8538
+DATA|MISION_IA_MIGRACION|3|683eb332c0df9f2ab99b80517781ec4ec6646b4acc36f157fdc7318e5c23cc5f
+DATA|PRACTICA_FORTALECIMIENTO|17|4426be0b677b8f0226785a6dd709f5fc038938f19928f402ffbb75805f972197
+DATA|REGISTRO_AUDITORIA|0|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+DATA|RESPUESTA_FORTALECIMIENTO|57|ced698473fdd2380b1426eb71503e876a8eedeffa4c16e95671e38c77dac9077
+DATA|RESPUESTA_INTENTO|481|f81a34fb731a12df5dab88f74f463a3d469fb887069211243d2ae2274ade33f4
+DATA|USUARIO|63|7018a41b45e6568fbab320decd4af4a1dbc49da75a59dcfaeb144b63f2f5529e
+CONSTRAINT|ACTIVIDAD_FORTALECIMIENTO|CONSTRAINT_7|PRIMARY KEY
+CONSTRAINT|ACTIVIDAD_FORTALECIMIENTO|UK_ACTIVIDAD_FORTALECIMIENTO_CLAVE_SEMILLA|UNIQUE
+CONSTRAINT|DESAFIO|CK_DESAFIO_ORDEN_POSITIVO|CHECK
+CONSTRAINT|DESAFIO|CONSTRAINT_8|PRIMARY KEY
+CONSTRAINT|DESAFIO|UK82M9XGDGVCE0AFS8PGIJULRPI|UNIQUE
+FK|EVALUACION_ESTUDIANTE.PROPIETARIO_ID|USUARIO.ID|3
+CONSTRAINT|EVALUACION_ESTUDIANTE|CK_EVALUACION_PRACTICA_DATOS|CHECK
+CONSTRAINT|EVALUACION_ESTUDIANTE|CK_EVALUACION_TIPO|CHECK
+CONSTRAINT|EVALUACION_ESTUDIANTE|CONSTRAINT_3|PRIMARY KEY
+CONSTRAINT|EVALUACION_ESTUDIANTE|FK_EVALUACION_PROPIETARIO|FOREIGN KEY
+FK|INTENTO_DIAGNOSTICO.ID|EVALUACION_ESTUDIANTE.ID|3
+CONSTRAINT|INTENTO_DIAGNOSTICO|CONSTRAINT_1|PRIMARY KEY
+CONSTRAINT|INTENTO_DIAGNOSTICO|FK_INTENTO_EVALUACION|FOREIGN KEY
+CONSTRAINT|MISION_IA_MIGRACION|CONSTRAINT_8C|PRIMARY KEY
+FK|PRACTICA_FORTALECIMIENTO.DIAGNOSTICO_ID|INTENTO_DIAGNOSTICO.ID|3
+FK|PRACTICA_FORTALECIMIENTO.ID|EVALUACION_ESTUDIANTE.ID|3
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|CONSTRAINT_8A|PRIMARY KEY
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|FK8VW0J4YRRDLAKHHATOFSD3A8C|FOREIGN KEY
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|FK_PRACTICA_EVALUACION|FOREIGN KEY
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|UKIYH0Y9DXCJ236UI1J5K5QMXY8|UNIQUE
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|UK_PRACTICA_FORTALECIMIENTO_DIAGNOSTICO_RONDA|UNIQUE
+FK|REGISTRO_AUDITORIA.ACTOR_ID|USUARIO.ID|1
+CONSTRAINT|REGISTRO_AUDITORIA|CK_AUDITORIA_CAMPOS_NO_VACIOS|CHECK
+CONSTRAINT|REGISTRO_AUDITORIA|CK_AUDITORIA_OBJETO_POSITIVO|CHECK
+CONSTRAINT|REGISTRO_AUDITORIA|CONSTRAINT_23|PRIMARY KEY
+CONSTRAINT|REGISTRO_AUDITORIA|FK_AUDITORIA_ACTOR|FOREIGN KEY
+FK|RESPUESTA_FORTALECIMIENTO.PRACTICA_ID|PRACTICA_FORTALECIMIENTO.ID|3
+CONSTRAINT|RESPUESTA_FORTALECIMIENTO|CONSTRAINT_A|CHECK
+CONSTRAINT|RESPUESTA_FORTALECIMIENTO|CONSTRAINT_A0|PRIMARY KEY
+CONSTRAINT|RESPUESTA_FORTALECIMIENTO|FKE3MTNM6OOABV29F3NHCKYXV0H|FOREIGN KEY
+FK|RESPUESTA_INTENTO.INTENTO_ID|INTENTO_DIAGNOSTICO.ID|3
+CONSTRAINT|RESPUESTA_INTENTO|CONSTRAINT_D|PRIMARY KEY
+CONSTRAINT|RESPUESTA_INTENTO|FKDAT7WNVXUASFVQXS3P0QW4PJR|FOREIGN KEY
+CONSTRAINT|RESPUESTA_INTENTO|UK5I7LNREXGT7Y76WUF6LGJIE6G|UNIQUE
+CONSTRAINT|USUARIO|CONSTRAINT_2|PRIMARY KEY
+CONSTRAINT|USUARIO|UK2MLFR087GB1CE55F2J87O74T|UNIQUE</code></pre></details>
+<p>La copia migrada arrancó primero en un puerto local efímero con <code>ddl-auto=validate</code>. Después se verificó el cierre y se activó el puerto 8081. La recuperación se apoya en el ZIP restaurado, sin depender de que H2 revierta el DDL.</p>
+</section>
+<section>
+<h2>Evidencias de esta etapa</h2>
+<p>Pasaron las 29 pruebas de referencia y las 33 de la suite final. Las cuatro nuevas comprueban persistencia JOINED, proyección y orden del historial, filtrado por propietario, nulabilidad y relación práctica–diagnóstico. Las regresiones mantienen la cobertura de resultados históricos, concurrencia, transacciones y contratos JSON.</p>
+<details><summary>Pruebas de referencia</summary><pre><code>[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 18.53 s -- in cl.ipss.misionia.MisionIaApplicationTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.800 s -- in cl.ipss.misionia.service.BancoFortalecimientoTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.100 s -- in cl.ipss.misionia.service.CampusServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.461 s -- in cl.ipss.misionia.service.DesafioDtoTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.503 s -- in cl.ipss.misionia.service.FortalecimientoServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.933 s -- in cl.ipss.misionia.service.InterfacesServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.751 s -- in cl.ipss.misionia.service.RegistroAuditoriaTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.037 s -- in cl.ipss.misionia.service.SeguridadDiagnosticoTest
+[INFO] Tests run: 29, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS</code></pre></details>
+<details><summary>Pruebas finales</summary><pre><code>[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.28 s -- in cl.ipss.misionia.MisionIaApplicationTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.566 s -- in cl.ipss.misionia.service.BancoFortalecimientoTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.143 s -- in cl.ipss.misionia.service.CampusServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.691 s -- in cl.ipss.misionia.service.DesafioDtoTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.960 s -- in cl.ipss.misionia.service.EvaluacionEstudianteTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.684 s -- in cl.ipss.misionia.service.FortalecimientoServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.106 s -- in cl.ipss.misionia.service.InterfacesServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.715 s -- in cl.ipss.misionia.service.RegistroAuditoriaTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.979 s -- in cl.ipss.misionia.service.SeguridadDiagnosticoTest
+[INFO] Tests run: 33, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS</code></pre></details>
+<table><thead><tr><th scope="col">Aspecto indicado</th><th scope="col">Evidencia</th></tr></thead><tbody>
+<tr><td>Modelo de datos</td><td>Raíz abstracta y entidades concretas con responsabilidades separadas.</td></tr>
+<tr><td>Relaciones</td><td>PK/FK entre raíz y subtipos, FK al propietario y relación práctica–diagnóstico conservada.</td></tr>
+<tr><td>Estrategias de herencia</td><td>Comparación de tres estrategias, implementación JOINED y consulta con proyección.</td></tr>
+</tbody></table>
+</section>
+</main></body></html>

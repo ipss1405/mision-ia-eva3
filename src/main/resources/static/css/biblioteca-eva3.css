@@ -1,0 +1,51 @@
+* { box-sizing: border-box; }
+:root { color-scheme: dark; font-family: system-ui, sans-serif; color: #edf7f5; background: #081d26; }
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(ellipse at top right, #153b46 0, #081d26 56%);
+}
+main { width: min(100% - 2rem, 65rem); margin: auto; padding: 1rem 0 2rem; }
+section, article {
+    background: #0b2530;
+    border: 1px solid #38646a;
+    border-radius: .85rem;
+    padding: clamp(1rem, 3vw, 2rem);
+}
+h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.4rem); overflow-wrap: anywhere; }
+a { color: #9fffea; }
+.biblioteca-cabecera, .biblioteca-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.biblioteca-cabecera { justify-content: space-between; margin-bottom: 1rem; }
+.biblioteca-cabecera p, .biblioteca-categoria { color: #9fffea; }
+.biblioteca-filtros {
+    display: grid;
+    grid-template-columns: minmax(10rem, 1fr) repeat(2, minmax(8rem, auto)) auto;
+    align-items: end;
+    gap: .75rem;
+}
+.biblioteca-filtros label, .biblioteca-formulario { display: grid; gap: .4rem; }
+.biblioteca-formulario { margin-top: 1rem; }
+.biblioteca-formulario .biblioteca-acciones { margin-top: .6rem; }
+input, textarea, select {
+    width: 100%; min-height: 2.75rem; padding: .45rem .65rem; font: inherit;
+    color: inherit; background: #09202c; border: 1px solid #437178; border-radius: .45rem;
+}
+textarea { resize: vertical; }
+.boton {
+    display: inline-flex; align-items: center; min-height: 2.75rem; padding: .45rem .85rem;
+    background: #ffbf69; color: #0b2530; border: 1px solid #ffddae; border-radius: 1.4rem;
+    box-shadow: 0 .14rem #79532e; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+}
+.secundario { background: #153945; color: #9fffea; border-color: #477e82; box-shadow: none; }
+:focus-visible { outline: 2px solid #ffbf69; outline-offset: 3px; }
+.biblioteca-apuntes { padding-left: 0; list-style: none; }
+.biblioteca-apuntes li {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem .75rem;
+    padding: .7rem 0; border-bottom: 1px solid #38646a; overflow-wrap: anywhere;
+}
+.biblioteca-apuntes span { color: #b7d7d7; }
+.biblioteca-contenido { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.error { color: #ffbf69; }
+@media (max-width: 44rem) {
+    .biblioteca-filtros { grid-template-columns: 1fr; }
+}

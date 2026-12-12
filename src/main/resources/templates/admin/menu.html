@@ -1,0 +1,12 @@
+<aside xmlns:th="http://www.thymeleaf.org" class="docente-lateral" id="docente-menu" th:fragment="menu(banco)">
+    <a class="docente-marca" th:href="@{/}">MISIÓN IA <span>PROTOCOLO DESPERTAR</span></a>
+    <nav aria-label="Administración docente">
+        <a th:href="@{/admin/resumen}" th:attr="aria-current=${banco == 'resumen'} ? 'page' : null">Resumen</a>
+        <a th:href="@{/admin/desafios}" th:attr="aria-current=${banco == 'diagnostico'} ? 'page' : null">Banco de diagnóstico</a>
+        <a th:href="@{/admin/fortalecimiento}" th:attr="aria-current=${banco == 'fortalecimiento'} ? 'page' : null">Banco de fortalecimiento</a>
+        <a th:href="@{/admin/resultados}" th:attr="aria-current=${banco == 'resultados'} ? 'page' : null">Resultados y estudiantes</a>
+        <a th:href="@{/admin/informes}" th:attr="aria-current=${banco == 'informes'} ? 'page' : null">Informes</a>
+        <a th:href="@{/admin/auditoria}" th:attr="aria-current=${banco == 'auditoria'} ? 'page' : null">Historial de auditoría</a>
+    </nav>
+    <div th:replace="~{sesion :: cierre(true)}"></div>
+</aside>

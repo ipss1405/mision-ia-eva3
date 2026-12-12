@@ -1,0 +1,622 @@
+body.diagnostico-eva3 {
+    --petroleo: #0B2530;
+    --menta: #28D9B4;
+    --menta-clara: #9FFFEA;
+    --ambar: #FFBF69;
+    --blanco: #EDF7F5;
+    --cyan: var(--menta-clara);
+    display: block;
+    padding: 0;
+    color: var(--blanco);
+    background-color: var(--petroleo);
+    background-image:
+        linear-gradient(180deg, #0619225c, transparent 34%, transparent 65%, #06192245),
+        url("/img/eva3/centro-operaciones.webp");
+    background-size: 100% 100%, cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+.diagnostico-eva3 .diagnostico-velo {
+    display: none;
+}
+
+.diagnostico-eva3 .operaciones {
+    width: min(100%, 1500px);
+    margin-inline: auto;
+    padding: 12px clamp(12px, 3vw, 44px) 30px;
+}
+
+.diagnostico-eva3 .diagnostico-cabecera {
+    position: static;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: auto minmax(0, 1fr);
+    margin-bottom: 18px;
+}
+
+.diagnostico-eva3 .cabecera-navegacion {
+    display: flex;
+    gap: 8px;
+}
+
+.diagnostico-eva3 .cabecera-navegacion h1 {
+    flex: 1;
+    margin: 0;
+    color: var(--blanco);
+    font-size: clamp(1.1rem, 2.3vw, 1.55rem);
+    font-weight: 900;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+.diagnostico-eva3 .diagnostico-navegacion {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    margin-top: 20px;
+}
+
+.diagnostico-eva3 .diagnostico-navegacion :is(a, button) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    text-decoration: none;
+    font: inherit;
+    font-size: .82rem;
+    padding: 4px 8px;
+    border: 1px solid #9fffea66;
+    border-radius: 5px;
+    background: #0b2530e8;
+    color: var(--blanco);
+}
+
+.diagnostico-eva3 .diagnostico-progreso {
+    position: static;
+    display: grid;
+    gap: 7px;
+    padding: 10px 14px;
+    border: 1px solid #28d9b480;
+    border-radius: 8px;
+    background: #0b2530e6;
+}
+
+.diagnostico-eva3 .diagnostico-avance {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: baseline;
+    column-gap: 16px;
+}
+
+.diagnostico-eva3 #tituloRutaAventura {
+    min-width: 0;
+    margin: 0;
+    color: var(--menta-clara);
+    font-size: .83rem;
+    text-transform: uppercase;
+}
+
+.diagnostico-eva3 #nombreMisionDiagnostico:not(:empty)::before {
+    content: " · ";
+}
+
+.diagnostico-eva3 :is(.diagnostico-metricas, .diagnostico-avance-estado) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    align-items: baseline;
+    color: var(--blanco);
+    font-size: .82rem;
+}
+
+.diagnostico-eva3 .diagnostico-metricas strong {
+    color: var(--ambar);
+    font-size: 1.07rem;
+}
+
+.diagnostico-eva3 #barraDiagnostico {
+    width: 100%;
+    height: 4px;
+    margin: 0;
+    accent-color: var(--menta);
+}
+
+.diagnostico-eva3 .mision-progreso {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 5px;
+    max-height: none;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+}
+
+.diagnostico-eva3 .mision-nodo {
+    min-width: 0;
+    min-height: 28px;
+    padding: 0;
+    border: 1px solid #9fffea44;
+    border-radius: 4px;
+    background: #081c27;
+    color: #c3e0dc;
+    font-size: .78rem;
+}
+
+.diagnostico-eva3 .mision-nodo.es-completada {
+    background: #174a48;
+    border-color: #28d9b4ab;
+    color: var(--blanco);
+}
+
+.diagnostico-eva3 .mision-nodo.es-actual {
+    border-color: var(--ambar);
+    background: #4b3523;
+    color: #ffe5bd;
+}
+
+.diagnostico-eva3 .mision-panel {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+
+.diagnostico-eva3 .mision-introduccion {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.9fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+}
+
+.diagnostico-eva3 .mision-situacion {
+    grid-column: 2;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    padding: clamp(13px, 1.8vw, 22px);
+    border: 1px solid #28d9b47d;
+    border-inline-start: 3px solid var(--menta);
+    border-radius: 8px;
+    background: #0b2530ed;
+    box-shadow: inset 0 0 23px #28d9b412;
+}
+
+.diagnostico-eva3 .mision-icono {
+    font-size: 1.15rem;
+}
+
+.diagnostico-eva3 .mision-situacion h2 {
+    margin: 0 0 7px;
+    color: var(--blanco);
+    font-size: clamp(1rem, 1.65vw, 1.4rem);
+    line-height: 1.28;
+}
+
+.diagnostico-eva3 .mision-situacion p {
+    color: var(--blanco);
+    margin: 4px 0 0;
+    font-size: clamp(.88rem, 1.2vw, 1rem);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.diagnostico-eva3 .mision-situacion .mision-etiqueta {
+    margin: 0 0 6px;
+    color: var(--ambar);
+    font-size: .72rem;
+}
+
+.diagnostico-eva3 .mision-situacion .comparacion-resumen {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin-top: 8px;
+}
+
+.diagnostico-eva3 .texto-comparacion {
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid #9fffea42;
+    background: #061b25b3;
+}
+
+.diagnostico-eva3 .comparacion-etiqueta {
+    color: var(--menta-clara);
+}
+
+.diagnostico-eva3 .mision-acompanamiento:not([hidden]) {
+    grid-column: 3;
+    display: block;
+    inline-size: 100%;
+    float: none;
+    margin: 0;
+}
+
+.diagnostico-eva3 .mision-acompanamiento .mision-nia {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+
+.diagnostico-eva3 .nia-comunicacion {
+    --nia-ancho: 132px;
+    display: grid;
+    grid-template-columns: minmax(0, var(--nia-ancho)) auto;
+    align-items: start;
+    justify-content: center;
+    gap: 3px;
+}
+
+.diagnostico-eva3 .nia-comunicacion .nia-personaje {
+    grid-area: 1 / 1;
+    min-width: 0;
+}
+
+.diagnostico-eva3 .mision-nia .nia-personaje img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 86 / 113;
+    filter: drop-shadow(0 0 9px #28d9b466);
+}
+
+.diagnostico-eva3 .nia-controles {
+    grid-area: 1 / 2;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-top: 12px;
+}
+
+.diagnostico-eva3 .nia-controles .nia-message {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+
+.diagnostico-eva3 .nia-controles strong {
+    color: var(--menta-clara);
+    font-size: .82rem;
+    text-shadow: 0 1px 5px #05141c, 0 1px 5px #05141c;
+}
+
+.diagnostico-eva3 .nia-controles .nia-message p {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.diagnostico-eva3 .nia-controles .btn-voz-nia {
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--blanco);
+    font-size: .85rem;
+}
+
+.diagnostico-eva3 .nia-controles .btn-voz-nia:hover {
+    background: #9fffea20;
+}
+
+
+.diagnostico-eva3 .estaciones-respuesta {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.diagnostico-eva3 .mision-panel .estacion-opcion {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 6px;
+    min-width: 0;
+    min-height: 105px;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid #9fffea70;
+    border-radius: 8px;
+    background: linear-gradient(150deg, #153845ed, #081e28f2);
+    box-shadow: none;
+    color: var(--blanco);
+    font-family: inherit;
+    font-size: clamp(.83rem, 1.15vw, .99rem);
+    line-height: 1.4;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.diagnostico-eva3 .mision-panel .estacion-opcion::before,
+.diagnostico-eva3 .mision-panel .estacion-opcion::after {
+    content: none;
+}
+
+.diagnostico-eva3 .estacion-distintivo {
+    display: inline-flex;
+    gap: 7px;
+    align-items: center;
+    font-size: .74rem;
+    font-weight: 800;
+    color: var(--menta-clara);
+}
+
+.diagnostico-eva3 .estacion-cristal {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 37px;
+    flex: none;
+    background: linear-gradient(145deg, #9fffeaaf, #246c72 52%, #0a3545);
+    clip-path: polygon(50% 0, 94% 25%, 94% 71%, 50% 100%, 6% 71%, 6% 25%);
+    color: var(--blanco);
+    font-size: .96rem;
+    text-shadow: 0 2px 3px #061922;
+}
+
+.diagnostico-eva3 .estacion-opcion:enabled:is(:hover, [aria-pressed="true"]) {
+    border-color: var(--ambar);
+    background: linear-gradient(150deg, #3a3529f5, #0b2530);
+    box-shadow: 0 0 12px #ffbf6940;
+}
+
+.diagnostico-eva3 .estacion-opcion[aria-pressed="true"] .estacion-cristal {
+    background: linear-gradient(145deg, #ffe2ad, #c17635 55%, #543821);
+}
+
+.diagnostico-eva3 .estacion-opcion:disabled {
+    transform: none;
+    opacity: 1;
+    cursor: default;
+}
+
+.diagnostico-eva3 .mision-panel .estacion-opcion.opcion-correcta {
+    border-color: var(--menta);
+    background: #153e3cf2;
+}
+
+.diagnostico-eva3 .mision-panel .estacion-opcion.opcion-elegida-error {
+    border-color: var(--ambar);
+    background: #3b3126f2;
+}
+
+.diagnostico-eva3 .mision-distintivo {
+    color: var(--menta-clara);
+}
+
+.diagnostico-eva3 .opcion-elegida-error .mision-distintivo {
+    color: var(--ambar);
+}
+
+.diagnostico-eva3 .mision-continuar {
+    justify-content: center;
+    margin: 11px 0 0;
+}
+
+.diagnostico-eva3 .mision-continuar .consola-accion,
+.diagnostico-eva3 .diagnostico-salida .consola-accion {
+    min-width: 142px;
+    min-height: 38px;
+    padding: 5px 15px;
+    border: 1px solid #ffe2b4;
+    border-radius: 100px;
+    background: linear-gradient(#ffddab, var(--ambar) 70%);
+    box-shadow: inset 0 1px #fff6dc, 0 4px 0 #80522d, 0 6px 16px #041318b3;
+    color: #142a32;
+    font: 850 .77rem / 1.2 "Segoe UI", Arial, sans-serif;
+    letter-spacing: .045em;
+    text-transform: uppercase;
+    transition: transform .14s, box-shadow .14s;
+}
+
+.diagnostico-eva3 .consola-accion[data-estado="confirmada"] {
+    border-color: var(--menta-clara);
+    background: linear-gradient(var(--menta-clara), var(--menta) 75%);
+    box-shadow: inset 0 1px #eafffa, 0 4px 0 #166959, 0 6px 16px #041318b3;
+}
+
+.diagnostico-eva3 .consola-accion:enabled:active {
+    transform: translateY(3px);
+    box-shadow: inset 0 1px #ffffff70, 0 1px 0 #0b2530;
+}
+
+.diagnostico-eva3 .consola-accion:disabled {
+    opacity: .74;
+    border-color: #9fffea44;
+    background: #23404a;
+    color: var(--blanco);
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+.diagnostico-eva3 .diagnostico-salida {
+    width: min(calc(100% - 32px), 450px);
+    max-height: calc(100% - 24px);
+    padding: clamp(16px, 4vw, 24px);
+    border: 1px solid var(--menta);
+    border-radius: 15px;
+    background: var(--petroleo);
+    color: var(--blanco);
+    box-shadow: 0 0 16px #28d9b43d, 0 12px 40px #041318cc;
+}
+
+.diagnostico-eva3 .diagnostico-salida[open] {
+    animation: diagnostico-salida-aparece .18s ease-out;
+}
+
+.diagnostico-eva3 .diagnostico-salida::backdrop {
+    background: #0413188c;
+}
+
+.diagnostico-eva3 .diagnostico-salida-icono {
+    width: 30px;
+    height: 30px;
+    color: var(--ambar);
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
+}
+
+.diagnostico-eva3 .diagnostico-salida h2 {
+    margin: 6px 0 10px;
+    color: var(--blanco);
+    font-size: 1.3rem;
+}
+
+.diagnostico-eva3 .diagnostico-salida p {
+    margin: 0 0 8px;
+    color: var(--blanco);
+    font-size: .9rem;
+    line-height: 1.45;
+}
+
+.diagnostico-eva3 .diagnostico-salida form {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.diagnostico-eva3 .diagnostico-salida .consola-accion {
+    flex: 1 1 145px;
+    min-height: 44px;
+    cursor: pointer;
+}
+
+@keyframes diagnostico-salida-aparece {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.diagnostico-eva3 .mision-desenlace:not([hidden]) {
+    display: block;
+    margin-top: 12px;
+}
+
+.diagnostico-eva3 .diagnostico-feedback {
+    padding: 12px 14px;
+    border: 1px solid currentColor;
+    border-radius: 7px;
+    background: #0b2530f5;
+    color: var(--menta-clara);
+}
+
+.diagnostico-eva3 .diagnostico-feedback.es-error {
+    color: var(--ambar);
+}
+
+.diagnostico-eva3 .diagnostico-feedback p,
+.diagnostico-eva3 #avisoIntento {
+    margin: 5px 0 0;
+    color: var(--blanco);
+    font-size: .9rem;
+    line-height: 1.48;
+    overflow-wrap: anywhere;
+}
+
+.diagnostico-eva3 :is(button, a, [tabindex]):focus-visible {
+    outline: 2px solid var(--menta-clara);
+    outline-offset: 3px;
+}
+
+@media (max-width: 1000px) {
+    .diagnostico-eva3 .mision-introduccion {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2.15fr) minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .diagnostico-eva3 .nia-comunicacion {
+        --nia-ancho: 103px;
+    }
+
+
+    .diagnostico-eva3 .diagnostico-cabecera {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 850px) {
+    .diagnostico-eva3 .estaciones-respuesta {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .diagnostico-eva3 .mision-continuar .consola-accion {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 600px) {
+    body.diagnostico-eva3 {
+        background-image:
+            linear-gradient(180deg, #06192238, transparent 135px, transparent 255px, var(--petroleo) 385px),
+            url("/img/eva3/centro-operaciones-movil.webp");
+        background-size: 100% 100%, max(100%, 690px) auto;
+        background-position: center top;
+    }
+
+    .diagnostico-eva3 .diagnostico-avance {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 4px 8px;
+    }
+
+    .diagnostico-eva3 #tituloRutaAventura {
+        grid-column: 1 / -1;
+    }
+
+    .diagnostico-eva3 .mision-introduccion,
+    .diagnostico-eva3 .mision-situacion .comparacion-resumen {
+        grid-template-columns: 1fr;
+        gap: 7px;
+    }
+
+    .diagnostico-eva3 .mision-situacion {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2px;
+    }
+
+    .diagnostico-eva3 .mision-situacion,
+    .diagnostico-eva3 .mision-acompanamiento:not([hidden]) {
+        grid-column: 1;
+    }
+
+    .diagnostico-eva3 .nia-comunicacion {
+        --nia-ancho: 75px;
+        justify-content: end;
+    }
+
+}
+
+@media (max-width: 360px) {
+    .diagnostico-eva3 .estaciones-respuesta {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .diagnostico-eva3 .diagnostico-salida[open],
+    .diagnostico-eva3 :is(.consola-accion, .mision-nodo, .estacion-opcion) {
+        animation: none;
+        transition: none;
+    }
+}

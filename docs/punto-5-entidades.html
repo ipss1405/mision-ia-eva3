@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Misión IA EVA 3 · Punto 5 · Entidades y modelo de datos</title>
+<style>
+body { margin: 2rem auto; padding: 0 1rem; max-width: 67rem; color: #18212f; background: #f8fafc; font: 1rem/1.55 system-ui, sans-serif; }
+h1, h2, h3 { line-height: 1.2; }
+section { margin-block: 2rem; }
+pre { overflow: auto; padding: 1rem; background: #142033; color: #f3f6fa; border-radius: .4rem; }
+summary { cursor: pointer; font-weight: 650; padding-block: .4rem; }
+table { width: 100%; border-collapse: collapse; background: white; }
+th, td { text-align: left; padding: .55rem; border-bottom: 1px solid #dce3ec; }
+code { overflow-wrap: anywhere; }
+pre code { overflow-wrap: normal; }
+</style>
+</head>
+<body><main>
+<h1>Misión IA EVA 3 · Punto 5 de 36</h1>
+<p>Entidades JPA, integridad y base para el historial docente</p>
+<section>
+<h2>Inventario de entidades</h2>
+<table>
+<thead><tr><th scope="col">Entidad</th><th scope="col">Tabla y PK</th><th scope="col">Responsabilidad y restricciones</th></tr></thead>
+<tbody>
+<tr><td>Usuario</td><td><code>usuario · Long IDENTITY</code></td><td>Cuenta y rol. Correo único y obligatorio.</td></tr>
+<tr><td>Desafio</td><td><code>desafio · Long IDENTITY</code></td><td>Banco del diagnóstico. Orden de publicación positivo y único cuando existe.</td></tr>
+<tr><td>EvaluacionEstudiante</td><td><code>evaluacion_estudiante · UUID</code></td><td>Raíz JOINED; conserva propietario y fechas. Los dos subtipos comparten el UUID.</td></tr>
+<tr><td>IntentoDiagnostico</td><td><code>intento_diagnostico · UUID</code></td><td>Avance, puntajes y captura histórica. FK por UUID a la raíz; los intentos legados pueden carecer de captura.</td></tr>
+<tr><td>RespuestaIntento</td><td><code>respuesta_intento · Long IDENTITY</code></td><td>Alternativa confirmada. FK al intento; intento y orden forman una clave única.</td></tr>
+<tr><td>ActividadFortalecimiento</td><td><code>actividad_fortalecimiento · Long IDENTITY</code></td><td>Banco de prácticas. Clave de semilla única cuando existe.</td></tr>
+<tr><td>PracticaFortalecimiento</td><td><code>practica_fortalecimiento · UUID</code></td><td>Ronda personalizada. FK por UUID a la raíz y FK al diagnóstico; diagnóstico y ronda son únicos.</td></tr>
+<tr><td>RegistroAuditoria</td><td><code>registro_auditoria · Long IDENTITY</code></td><td>Fecha, actor obligatorio, objeto lógico, operación y nombres de campos modificados.</td></tr>
+</tbody>
+</table>
+<p><code>respuesta_fortalecimiento</code> es la tabla de una colección embebida. <code>mision_ia_migracion</code> es una tabla auxiliar del SQL anterior. Ambas carecen de entidad propia. El código declara ocho entidades JPA y el catálogo H2 migrado contiene diez tablas, incluidas estas dos auxiliares. Los desplegables de columnas conservan el esquema histórico de la etapa 5.</p>
+<details><summary>Columnas físicas · usuario</summary><pre><code>id · BIGINT · obligatoria
+clave_hash · CHARACTER VARYING (60) · obligatoria
+correo · CHARACTER VARYING (254) · obligatoria
+nombre · CHARACTER VARYING (120) · obligatoria
+rol · ENUM('DOCENTE', 'ESTUDIANTE') · obligatoria</code></pre></details>
+<details><summary>Columnas físicas · desafio</summary><pre><code>id · BIGINT · obligatoria
+activo · BOOLEAN · obligatoria
+enunciado · CHARACTER VARYING (5000) · obligatoria
+feedback_correcto · CHARACTER VARYING (2000) · admite nulos
+feedback_incorrecto · CHARACTER VARYING (2000) · admite nulos
+habilidad_principal · ENUM('AUTONOMIA_IA', 'PENSAMIENTO_CRITICO', 'RAZONAMIENTO_LOGICO', 'RESOLUCION_PROBLEMAS', 'VERIFICACION_INFORMACION') · obligatoria
+habilidad_secundaria · ENUM('AUTONOMIA_IA', 'PENSAMIENTO_CRITICO', 'RAZONAMIENTO_LOGICO', 'RESOLUCION_PROBLEMAS', 'VERIFICACION_INFORMACION') · admite nulos
+puntaje_juego · INTEGER · obligatoria
+respuesta_correcta · CHARACTER VARYING (1) · obligatoria
+titulo · CHARACTER VARYING (160) · obligatoria
+opcion_a · CHARACTER VARYING (1000) · obligatoria
+opcion_b · CHARACTER VARYING (1000) · obligatoria
+opcion_c · CHARACTER VARYING (1000) · admite nulos
+opcion_d · CHARACTER VARYING (1000) · admite nulos
+mensaje_nia · CHARACTER VARYING (500) · admite nulos
+orden_diagnostico · INTEGER · admite nulos
+publicado_diagnostico · BOOLEAN · admite nulos</code></pre></details>
+<details><summary>Columnas físicas · intento_diagnostico</summary><pre><code>id · UUID · obligatoria
+autonomia_ia · INTEGER · obligatoria
+completado · BOOLEAN · obligatoria
+fecha_fin · TIMESTAMP · admite nulos
+fecha_inicio · TIMESTAMP · admite nulos
+mejor_racha · INTEGER · obligatoria
+pensamiento_critico · INTEGER · obligatoria
+puntaje_juego · INTEGER · obligatoria
+razonamiento_logico · INTEGER · obligatoria
+resolucion_problemas · INTEGER · obligatoria
+respuestas_correctas · INTEGER · obligatoria
+verificacion_informacion · INTEGER · obligatoria
+desafios_json · CHARACTER LARGE OBJECT · admite nulos
+propietario_id · BIGINT · admite nulos</code></pre></details>
+<details><summary>Columnas físicas · respuesta_intento</summary><pre><code>id · BIGINT · obligatoria
+correcta · BOOLEAN · obligatoria
+opcion_seleccionada · CHARACTER VARYING (1) · obligatoria
+orden_desafio · INTEGER · obligatoria
+intento_id · UUID · obligatoria</code></pre></details>
+<details><summary>Columnas físicas · actividad_fortalecimiento</summary><pre><code>id · BIGINT · obligatoria
+activo · BOOLEAN · obligatoria
+clave_semilla · CHARACTER VARYING (80) · admite nulos
+ejercicio_json · CHARACTER LARGE OBJECT · obligatoria
+habilidad · ENUM('AUTONOMIA_IA', 'PENSAMIENTO_CRITICO', 'RAZONAMIENTO_LOGICO', 'RESOLUCION_PROBLEMAS', 'VERIFICACION_INFORMACION') · obligatoria
+nivel · ENUM('AVANZADO', 'EXPERTO', 'INICIAL', 'INTERMEDIO') · obligatoria
+tipo · ENUM('ALTERNATIVA', 'COMPLETAR') · obligatoria</code></pre></details>
+<details><summary>Columnas físicas · practica_fortalecimiento</summary><pre><code>id · UUID · obligatoria
+actividades_json · CHARACTER LARGE OBJECT · obligatoria
+fecha_fin · TIMESTAMP · admite nulos
+fecha_inicio · TIMESTAMP · obligatoria
+habilidad · ENUM('AUTONOMIA_IA', 'PENSAMIENTO_CRITICO', 'RAZONAMIENTO_LOGICO', 'RESOLUCION_PROBLEMAS', 'VERIFICACION_INFORMACION') · obligatoria
+insignia · BOOLEAN · obligatoria
+nivel · ENUM('AVANZADO', 'EXPERTO', 'INICIAL', 'INTERMEDIO') · obligatoria
+porcentaje_inicial · INTEGER · obligatoria
+puntaje · INTEGER · obligatoria
+ronda · INTEGER · obligatoria
+diagnostico_id · UUID · obligatoria
+propietario_id · BIGINT · obligatoria</code></pre></details>
+<details><summary>Columnas físicas · registro_auditoria</summary><pre><code>id · BIGINT · obligatoria
+fecha_evento · TIMESTAMP WITH TIME ZONE · obligatoria
+actor_id · BIGINT · obligatoria
+tipo_objeto · ENUM('DESAFIO', 'ACTIVIDAD_FORTALECIMIENTO') · obligatoria
+objeto_id · BIGINT · obligatoria
+operacion · ENUM('ALTA', 'EDICION', 'ACTIVACION', 'DESACTIVACION') · obligatoria
+campos_modificados · CHARACTER VARYING (255) · obligatoria</code></pre></details>
+<details><summary>Columnas físicas · respuesta_fortalecimiento</summary><pre><code>practica_id · UUID · obligatoria
+correcta · BOOLEAN · obligatoria
+respuesta · CHARACTER VARYING (120) · obligatoria
+orden · INTEGER · obligatoria</code></pre></details>
+</section>
+<section>
+<h2>Modelo entidad-relación</h2>
+<p>Esquema relacional vigente. Las flechas continuas indican claves foráneas. El detalle del UUID compartido está en la <a href="punto-6-herencia.html">jerarquía JOINED</a>.</p><pre>respuesta_intento → intento_diagnostico → evaluacion_estudiante → usuario
+practica_fortalecimiento → intento_diagnostico
+practica_fortalecimiento → evaluacion_estudiante
+respuesta_fortalecimiento → practica_fortalecimiento
+registro_auditoria → usuario (actor)
+registro_auditoria ··· referencia lógica a desafío o actividad</pre><details><summary>Diagramas históricos de la etapa 5</summary><h3>Antes</h3>
+<pre>respuesta_intento ── intento_id ────────→ intento_diagnostico
+practica_fortalecimiento ─ diagnostico_id → intento_diagnostico
+intento_diagnostico ─ propietario_id ────→ usuario
+practica_fortalecimiento ─ propietario_id → usuario
+respuesta_fortalecimiento ─ practica_id ─→ practica_fortalecimiento
+
+intento_diagnostico ··· desafios_json ··→ desafío capturado
+practica_fortalecimiento · actividades_json / idBanco ·→ actividad de origen</pre>
+<h3>Después</h3>
+<pre>respuesta_intento ── intento_id ────────→ intento_diagnostico
+practica_fortalecimiento ─ diagnostico_id → intento_diagnostico
+intento_diagnostico ─ propietario_id ────→ usuario
+practica_fortalecimiento ─ propietario_id → usuario
+respuesta_fortalecimiento ─ practica_id ─→ practica_fortalecimiento
+registro_auditoria ─ actor_id ───────────→ usuario
+
+intento_diagnostico ··· desafios_json ··→ desafío capturado
+practica_fortalecimiento · actividades_json / idBanco ·→ actividad de origen
+registro_auditoria ··· tipo_objeto + objeto_id ··→ desafío o actividad</pre></details>
+<p>La FK <code>actor_id</code> exige un usuario existente y restringe su eliminación si conserva registros. <code>tipo_objeto</code> y <code>objeto_id</code> forman una referencia lógica para dos bancos. El índice compuesto agrupa el historial por objeto y permite ordenarlo por fecha e ID. El resumen recibe nombres enumerados de campos. Por ejemplo, registra que cambió el campo de respuesta correcta sin guardar su valor.</p>
+</section>
+<section>
+<h2>Código y DDL</h2>
+<details><summary>Entidad RegistroAuditoria.java</summary><pre><code>package cl.ipss.misionia.entity;
+
+import java.time.Instant;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "registro_auditoria", indexes = @Index(name = "idx_auditoria_historial_objeto",
+        columnList = "tipo_objeto, objeto_id, fecha_evento, id"))
+public class RegistroAuditoria {
+    public enum TipoObjeto { DESAFIO, ACTIVIDAD_FORTALECIMIENTO }
+
+    public enum Operacion { ALTA, EDICION, ACTIVACION, DESACTIVACION }
+
+    public enum Campo {
+        TITULO, ENUNCIADO, OPCIONES, RESPUESTA_CORRECTA, HABILIDADES, PUNTAJE, RETROALIMENTACION,
+        PUBLICACION, ORDEN, MENSAJE_NIA, CONSIGNA, NIVEL, TIPO, ORIENTACION, ACTIVO
+    }
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "fecha_evento", nullable = false, updatable = false)
+    private Instant fechaEvento;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "actor_id", nullable = false, updatable = false)
+    private Usuario actor;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tipo_objeto", nullable = false, length = 32, updatable = false)
+    private TipoObjeto tipoObjeto;
+
+    // Junto con tipoObjeto identifica el objeto de origen sin una clave foránea.
+    @Column(name = "objeto_id", nullable = false, updatable = false)
+    private Long objetoId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16, updatable = false)
+    private Operacion operacion;
+
+    @Column(name = "campos_modificados", nullable = false, length = 255, updatable = false)
+    private String camposModificados;
+
+    protected RegistroAuditoria() {}
+
+    public RegistroAuditoria(Instant fechaEvento, Usuario actor, TipoObjeto tipoObjeto, long objetoId,
+            Operacion operacion, Set&lt;Campo&gt; campos) {
+        if (objetoId &lt;= 0 || campos.isEmpty()) {
+            throw new IllegalArgumentException("Indica un objeto válido y los nombres de los campos modificados.");
+        }
+        this.fechaEvento = Objects.requireNonNull(fechaEvento);
+        this.actor = Objects.requireNonNull(actor);
+        this.tipoObjeto = Objects.requireNonNull(tipoObjeto);
+        this.objetoId = objetoId;
+        this.operacion = Objects.requireNonNull(operacion);
+        this.camposModificados = campos.stream().map(Campo::name).sorted().collect(Collectors.joining(","));
+    }
+
+    public Long getId() { return id; }
+    public Instant getFechaEvento() { return fechaEvento; }
+    public Usuario getActor() { return actor; }
+    public TipoObjeto getTipoObjeto() { return tipoObjeto; }
+    public Long getObjetoId() { return objetoId; }
+    public Operacion getOperacion() { return operacion; }
+    public String getCamposModificados() { return camposModificados; }
+}</code></pre></details>
+<details><summary>Repositorio RegistroAuditoriaRepository.java</summary><pre><code>package cl.ipss.misionia.repository;
+
+import java.util.List;
+
+import org.springframework.data.repository.Repository;
+
+import cl.ipss.misionia.entity.RegistroAuditoria;
+import cl.ipss.misionia.entity.RegistroAuditoria.TipoObjeto;
+
+public interface RegistroAuditoriaRepository extends Repository&lt;RegistroAuditoria, Long&gt; {
+    RegistroAuditoria save(RegistroAuditoria registro);
+
+    List&lt;RegistroAuditoria&gt; findByTipoObjetoAndObjetoIdOrderByFechaEventoDescIdDesc(TipoObjeto tipoObjeto,
+            Long objetoId);
+}</code></pre></details>
+<details><summary>Migración manual V005__registro_auditoria.sql</summary><pre><code>-- Punto 5. Aplicar una sola vez sobre la copia aislada y respaldada.
+CREATE TABLE registro_auditoria (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    fecha_evento TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    actor_id BIGINT NOT NULL,
+    tipo_objeto ENUM('DESAFIO', 'ACTIVIDAD_FORTALECIMIENTO') NOT NULL,
+    objeto_id BIGINT NOT NULL,
+    operacion ENUM('ALTA', 'EDICION', 'ACTIVACION', 'DESACTIVACION') NOT NULL,
+    campos_modificados VARCHAR(255) NOT NULL,
+    CONSTRAINT fk_auditoria_actor FOREIGN KEY (actor_id) REFERENCES usuario (id) ON DELETE RESTRICT,
+    CONSTRAINT ck_auditoria_objeto_positivo CHECK (objeto_id &gt; 0),
+    CONSTRAINT ck_auditoria_campos_no_vacios CHECK (CHAR_LENGTH(TRIM(campos_modificados)) &gt; 0)
+);
+
+CREATE INDEX idx_auditoria_historial_objeto
+    ON registro_auditoria (tipo_objeto, objeto_id, fecha_evento, id);</code></pre></details>
+<details><summary>Índices y restricciones físicas de la tabla nueva</summary><pre><code>PK|REGISTRO_AUDITORIA|ID
+INDEX|REGISTRO_AUDITORIA|FK_AUDITORIA_ACTOR_INDEX_2|1|ACTOR_ID|NON_UNIQUE
+INDEX|REGISTRO_AUDITORIA|IDX_AUDITORIA_HISTORIAL_OBJETO|1|TIPO_OBJETO|NON_UNIQUE
+INDEX|REGISTRO_AUDITORIA|IDX_AUDITORIA_HISTORIAL_OBJETO|2|OBJETO_ID|NON_UNIQUE
+INDEX|REGISTRO_AUDITORIA|IDX_AUDITORIA_HISTORIAL_OBJETO|3|FECHA_EVENTO|NON_UNIQUE
+INDEX|REGISTRO_AUDITORIA|IDX_AUDITORIA_HISTORIAL_OBJETO|4|ID|NON_UNIQUE
+INDEX|REGISTRO_AUDITORIA|PRIMARY_KEY_23|1|ID|UNIQUE
+FK|REGISTRO_AUDITORIA|FK_AUDITORIA_ACTOR|ACTOR_ID|USUARIO.ID|DELETE_RULE=1
+CONSTRAINT|REGISTRO_AUDITORIA|CK_AUDITORIA_CAMPOS_NO_VACIOS|CHECK
+CONSTRAINT|REGISTRO_AUDITORIA|CK_AUDITORIA_OBJETO_POSITIVO|CHECK
+CONSTRAINT|REGISTRO_AUDITORIA|CONSTRAINT_23|PRIMARY KEY
+CONSTRAINT|REGISTRO_AUDITORIA|FK_AUDITORIA_ACTOR|FOREIGN KEY</code></pre></details>
+</section>
+<section>
+<h2>Conceptos de persistencia</h2>
+<dl>
+<dt>ORM, JPA e Hibernate</dt><dd>ORM traduce objetos y relaciones a filas. JPA declara las reglas de esa traducción y Hibernate las ejecuta para H2.</dd>
+<dt>PK, FK, UUID e IDENTITY</dt><dd>La PK identifica una fila. La FK referencia una fila de otra tabla. Los intentos y las rondas usan UUID. Usuario y Auditoría usan un Long generado por la base mediante IDENTITY.</dd>
+<dt>LAZY, Embeddable y ElementCollection</dt><dd>LAZY permite diferir la carga del actor. RespuestaFortalecimiento es un valor embebido. ElementCollection guarda sus valores ordenados en una tabla ligada a la práctica.</dd>
+<dt>DDL e índices</dt><dd>DDL declara tablas y restricciones. El índice de auditoría organiza el acceso al historial por tipo, objeto, fecha e ID.</dd>
+</dl>
+</section>
+<section>
+<h2>Migración, conservación y restauración</h2>
+<p>Se detuvo la instancia anterior del 8081 para obtener el respaldo de H2 por fuera de la aplicación. Se verificó la restauración del ZIP y se aplicó V005 sobre una copia independiente. Se compararon metadatos, recuentos y huellas de filas en orden de PK antes y después. Las huellas se calcularon sobre las filas completas de cada tabla sin incluir contenido de filas en el informe.</p>
+<table>
+<thead><tr><th scope="col">Tabla física</th><th scope="col">Antes</th><th scope="col">Después</th><th scope="col">Contenido anterior</th></tr></thead>
+<tbody><tr><td><code>actividad_fortalecimiento</code></td><td>81</td><td>81</td><td>Igual</td></tr>
+<tr><td><code>desafio</code></td><td>11</td><td>11</td><td>Igual</td></tr>
+<tr><td><code>intento_diagnostico</code></td><td>123</td><td>123</td><td>Igual</td></tr>
+<tr><td><code>mision_ia_migracion</code></td><td>3</td><td>3</td><td>Igual</td></tr>
+<tr><td><code>practica_fortalecimiento</code></td><td>17</td><td>17</td><td>Igual</td></tr>
+<tr><td><code>registro_auditoria</code></td><td>Sin tabla</td><td>0</td><td>Tabla nueva</td></tr>
+<tr><td><code>respuesta_fortalecimiento</code></td><td>57</td><td>57</td><td>Igual</td></tr>
+<tr><td><code>respuesta_intento</code></td><td>481</td><td>481</td><td>Igual</td></tr>
+<tr><td><code>usuario</code></td><td>63</td><td>63</td><td>Igual</td></tr></tbody>
+</table>
+<details><summary>Evidencia de respaldo y restauración</summary><pre><code>Origen aislado intacto: target\diagnostico-eva3-815db640239f44fd8d763cb86ababb64\misionia.mv.db
+SHA-256 del origen: 1BEB7FF2119D01FE1BDD64E1C1831D2DB76F3EB7FFE8AD4FEE79C3628DF04E85
+Respaldo: target\punto5-h2\respaldo-punto4.zip
+Restauración comprobada: target\punto5-h2\restauracion\misionia.mv.db
+SHA-256 de la restauración: 1BEB7FF2119D01FE1BDD64E1C1831D2DB76F3EB7FFE8AD4FEE79C3628DF04E85
+Copia de ejecución: target\punto5-h2\validada\misionia.mv.db
+Migración: V005__registro_auditoria.sql
+Comparación previa y posterior: mismos metadatos, recuentos y huellas de todas las tablas anteriores.
+Auditoría: 0 filas. No se generaron eventos históricos.
+El ZIP final contiene solo misionia.mv.db. Restauración H2 del ZIP final verificada en target\punto5-h2\restauracion-zip-verificada con la misma huella.</code></pre></details>
+<details><summary>Metadatos físicos anteriores</summary><pre><code>H2|2.4.240 (2025-09-22)
+TABLE|ACTIVIDAD_FORTALECIMIENTO
+COLUMN|ACTIVIDAD_FORTALECIMIENTO|ID|BIGINT|64|NO
+COLUMN|ACTIVIDAD_FORTALECIMIENTO|ACTIVO|BOOLEAN|1|NO
+COLUMN|ACTIVIDAD_FORTALECIMIENTO|CLAVE_SEMILLA|CHARACTER VARYING|80|YES
+COLUMN|ACTIVIDAD_FORTALECIMIENTO|EJERCICIO_JSON|CHARACTER LARGE OBJECT|2147483647|NO
+COLUMN|ACTIVIDAD_FORTALECIMIENTO|HABILIDAD|ENUM('AUTONOMIA_IA', 'PENSAMIENTO_CRITICO', 'RAZONAMIENTO_LOGICO', 'RESOLUCION_PROBLEMAS', 'VERIFICACION_INFORMACION')|24|NO
+COLUMN|ACTIVIDAD_FORTALECIMIENTO|NIVEL|ENUM('AVANZADO', 'EXPERTO', 'INICIAL', 'INTERMEDIO')|10|NO
+COLUMN|ACTIVIDAD_FORTALECIMIENTO|TIPO|ENUM('ALTERNATIVA', 'COMPLETAR')|11|NO
+PK|ACTIVIDAD_FORTALECIMIENTO|ID
+INDEX|ACTIVIDAD_FORTALECIMIENTO|PRIMARY_KEY_7|1|ID|UNIQUE
+INDEX|ACTIVIDAD_FORTALECIMIENTO|UK_ACTIVIDAD_FORTALECIMIENTO_CLAVE_SEMILLA_INDEX_7|1|CLAVE_SEMILLA|UNIQUE
+CONSTRAINT|ACTIVIDAD_FORTALECIMIENTO|CONSTRAINT_7|PRIMARY KEY
+CONSTRAINT|ACTIVIDAD_FORTALECIMIENTO|UK_ACTIVIDAD_FORTALECIMIENTO_CLAVE_SEMILLA|UNIQUE
+DATA|ACTIVIDAD_FORTALECIMIENTO|81|2d3355220777c527eaa465dbd3ba682b07a5cfea6ead3130e62d3f2e8d21e882
+TABLE|DESAFIO
+COLUMN|DESAFIO|ID|BIGINT|64|NO
+COLUMN|DESAFIO|ACTIVO|BOOLEAN|1|NO
+COLUMN|DESAFIO|ENUNCIADO|CHARACTER VARYING|5000|NO
+COLUMN|DESAFIO|FEEDBACK_CORRECTO|CHARACTER VARYING|2000|YES
+COLUMN|DESAFIO|FEEDBACK_INCORRECTO|CHARACTER VARYING|2000|YES
+COLUMN|DESAFIO|HABILIDAD_PRINCIPAL|ENUM('AUTONOMIA_IA', 'PENSAMIENTO_CRITICO', 'RAZONAMIENTO_LOGICO', 'RESOLUCION_PROBLEMAS', 'VERIFICACION_INFORMACION')|24|NO
+COLUMN|DESAFIO|HABILIDAD_SECUNDARIA|ENUM('AUTONOMIA_IA', 'PENSAMIENTO_CRITICO', 'RAZONAMIENTO_LOGICO', 'RESOLUCION_PROBLEMAS', 'VERIFICACION_INFORMACION')|24|YES
+COLUMN|DESAFIO|PUNTAJE_JUEGO|INTEGER|32|NO
+COLUMN|DESAFIO|RESPUESTA_CORRECTA|CHARACTER VARYING|1|NO
+COLUMN|DESAFIO|TITULO|CHARACTER VARYING|160|NO
+COLUMN|DESAFIO|OPCION_A|CHARACTER VARYING|1000|NO
+COLUMN|DESAFIO|OPCION_B|CHARACTER VARYING|1000|NO
+COLUMN|DESAFIO|OPCION_C|CHARACTER VARYING|1000|YES
+COLUMN|DESAFIO|OPCION_D|CHARACTER VARYING|1000|YES
+COLUMN|DESAFIO|MENSAJE_NIA|CHARACTER VARYING|500|YES
+COLUMN|DESAFIO|ORDEN_DIAGNOSTICO|INTEGER|32|YES
+COLUMN|DESAFIO|PUBLICADO_DIAGNOSTICO|BOOLEAN|1|YES
+PK|DESAFIO|ID
+INDEX|DESAFIO|PRIMARY_KEY_F|1|ID|UNIQUE
+INDEX|DESAFIO|UK82M9XGDGVCE0AFS8PGIJULRPI_INDEX_8|1|ORDEN_DIAGNOSTICO|UNIQUE
+CONSTRAINT|DESAFIO|CK_DESAFIO_ORDEN_POSITIVO|CHECK
+CONSTRAINT|DESAFIO|CONSTRAINT_8|PRIMARY KEY
+CONSTRAINT|DESAFIO|UK82M9XGDGVCE0AFS8PGIJULRPI|UNIQUE
+DATA|DESAFIO|11|0522dd745b0592a42c94903c0215d3ee54fbbe5bebc01a009716a1de9ffccc39
+TABLE|INTENTO_DIAGNOSTICO
+COLUMN|INTENTO_DIAGNOSTICO|ID|UUID|16|NO
+COLUMN|INTENTO_DIAGNOSTICO|AUTONOMIA_IA|INTEGER|32|NO
+COLUMN|INTENTO_DIAGNOSTICO|COMPLETADO|BOOLEAN|1|NO
+COLUMN|INTENTO_DIAGNOSTICO|FECHA_FIN|TIMESTAMP|26|YES
+COLUMN|INTENTO_DIAGNOSTICO|FECHA_INICIO|TIMESTAMP|26|YES
+COLUMN|INTENTO_DIAGNOSTICO|MEJOR_RACHA|INTEGER|32|NO
+COLUMN|INTENTO_DIAGNOSTICO|PENSAMIENTO_CRITICO|INTEGER|32|NO
+COLUMN|INTENTO_DIAGNOSTICO|PUNTAJE_JUEGO|INTEGER|32|NO
+COLUMN|INTENTO_DIAGNOSTICO|RAZONAMIENTO_LOGICO|INTEGER|32|NO
+COLUMN|INTENTO_DIAGNOSTICO|RESOLUCION_PROBLEMAS|INTEGER|32|NO
+COLUMN|INTENTO_DIAGNOSTICO|RESPUESTAS_CORRECTAS|INTEGER|32|NO
+COLUMN|INTENTO_DIAGNOSTICO|VERIFICACION_INFORMACION|INTEGER|32|NO
+COLUMN|INTENTO_DIAGNOSTICO|DESAFIOS_JSON|CHARACTER LARGE OBJECT|2147483647|YES
+COLUMN|INTENTO_DIAGNOSTICO|PROPIETARIO_ID|BIGINT|64|YES
+PK|INTENTO_DIAGNOSTICO|ID
+INDEX|INTENTO_DIAGNOSTICO|FK19TICACI7YR6S5JJW42KD1GX_INDEX_1|1|PROPIETARIO_ID|NON_UNIQUE
+INDEX|INTENTO_DIAGNOSTICO|PRIMARY_KEY_B9|1|ID|UNIQUE
+FK|INTENTO_DIAGNOSTICO|FK19TICACI7YR6S5JJW42KD1GX|PROPIETARIO_ID|USUARIO.ID|DELETE_RULE=3
+CONSTRAINT|INTENTO_DIAGNOSTICO|CONSTRAINT_1|PRIMARY KEY
+CONSTRAINT|INTENTO_DIAGNOSTICO|FK19TICACI7YR6S5JJW42KD1GX|FOREIGN KEY
+DATA|INTENTO_DIAGNOSTICO|123|fcf5f9a3aef7cf9de76a08dddd87894037a3d9dcd79d75ae54566564c19b82d3
+TABLE|MISION_IA_MIGRACION
+COLUMN|MISION_IA_MIGRACION|CLAVE|CHARACTER VARYING|80|NO
+PK|MISION_IA_MIGRACION|CLAVE
+INDEX|MISION_IA_MIGRACION|PRIMARY_KEY_8|1|CLAVE|UNIQUE
+CONSTRAINT|MISION_IA_MIGRACION|CONSTRAINT_8C|PRIMARY KEY
+DATA|MISION_IA_MIGRACION|3|683eb332c0df9f2ab99b80517781ec4ec6646b4acc36f157fdc7318e5c23cc5f
+TABLE|PRACTICA_FORTALECIMIENTO
+COLUMN|PRACTICA_FORTALECIMIENTO|ID|UUID|16|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|ACTIVIDADES_JSON|CHARACTER LARGE OBJECT|2147483647|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|FECHA_FIN|TIMESTAMP|26|YES
+COLUMN|PRACTICA_FORTALECIMIENTO|FECHA_INICIO|TIMESTAMP|26|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|HABILIDAD|ENUM('AUTONOMIA_IA', 'PENSAMIENTO_CRITICO', 'RAZONAMIENTO_LOGICO', 'RESOLUCION_PROBLEMAS', 'VERIFICACION_INFORMACION')|24|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|INSIGNIA|BOOLEAN|1|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|NIVEL|ENUM('AVANZADO', 'EXPERTO', 'INICIAL', 'INTERMEDIO')|10|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|PORCENTAJE_INICIAL|INTEGER|32|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|PUNTAJE|INTEGER|32|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|RONDA|INTEGER|32|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|DIAGNOSTICO_ID|UUID|16|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|PROPIETARIO_ID|BIGINT|64|NO
+PK|PRACTICA_FORTALECIMIENTO|ID
+INDEX|PRACTICA_FORTALECIMIENTO|FK8VW0J4YRRDLAKHHATOFSD3A8C_INDEX_8|1|DIAGNOSTICO_ID|NON_UNIQUE
+INDEX|PRACTICA_FORTALECIMIENTO|FKOXJRNG61QYQFYUEDX2LLSGDIT_INDEX_8|1|PROPIETARIO_ID|NON_UNIQUE
+INDEX|PRACTICA_FORTALECIMIENTO|PRIMARY_KEY_8A|1|ID|UNIQUE
+INDEX|PRACTICA_FORTALECIMIENTO|UK_PRACTICA_FORTALECIMIENTO_DIAGNOSTICO_RONDA_INDEX_8|1|DIAGNOSTICO_ID|UNIQUE
+INDEX|PRACTICA_FORTALECIMIENTO|UK_PRACTICA_FORTALECIMIENTO_DIAGNOSTICO_RONDA_INDEX_8|2|RONDA|UNIQUE
+FK|PRACTICA_FORTALECIMIENTO|FK8VW0J4YRRDLAKHHATOFSD3A8C|DIAGNOSTICO_ID|INTENTO_DIAGNOSTICO.ID|DELETE_RULE=3
+FK|PRACTICA_FORTALECIMIENTO|FKOXJRNG61QYQFYUEDX2LLSGDIT|PROPIETARIO_ID|USUARIO.ID|DELETE_RULE=3
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|CONSTRAINT_8A|PRIMARY KEY
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|FK8VW0J4YRRDLAKHHATOFSD3A8C|FOREIGN KEY
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|FKOXJRNG61QYQFYUEDX2LLSGDIT|FOREIGN KEY
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|UKIYH0Y9DXCJ236UI1J5K5QMXY8|UNIQUE
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|UK_PRACTICA_FORTALECIMIENTO_DIAGNOSTICO_RONDA|UNIQUE
+DATA|PRACTICA_FORTALECIMIENTO|17|6c2b45fcacf0e7a84a851d95cfd3aed92736b9deffe19a24e9bea7630d05c108
+TABLE|RESPUESTA_FORTALECIMIENTO
+COLUMN|RESPUESTA_FORTALECIMIENTO|PRACTICA_ID|UUID|16|NO
+COLUMN|RESPUESTA_FORTALECIMIENTO|CORRECTA|BOOLEAN|1|NO
+COLUMN|RESPUESTA_FORTALECIMIENTO|RESPUESTA|CHARACTER VARYING|120|NO
+COLUMN|RESPUESTA_FORTALECIMIENTO|ORDEN|INTEGER|32|NO
+PK|RESPUESTA_FORTALECIMIENTO|PRACTICA_ID,ORDEN
+INDEX|RESPUESTA_FORTALECIMIENTO|FKE3MTNM6OOABV29F3NHCKYXV0H_INDEX_A|1|PRACTICA_ID|NON_UNIQUE
+INDEX|RESPUESTA_FORTALECIMIENTO|PRIMARY_KEY_A|1|PRACTICA_ID|UNIQUE
+INDEX|RESPUESTA_FORTALECIMIENTO|PRIMARY_KEY_A|2|ORDEN|UNIQUE
+FK|RESPUESTA_FORTALECIMIENTO|FKE3MTNM6OOABV29F3NHCKYXV0H|PRACTICA_ID|PRACTICA_FORTALECIMIENTO.ID|DELETE_RULE=3
+CONSTRAINT|RESPUESTA_FORTALECIMIENTO|CONSTRAINT_A|CHECK
+CONSTRAINT|RESPUESTA_FORTALECIMIENTO|CONSTRAINT_A0|PRIMARY KEY
+CONSTRAINT|RESPUESTA_FORTALECIMIENTO|FKE3MTNM6OOABV29F3NHCKYXV0H|FOREIGN KEY
+DATA|RESPUESTA_FORTALECIMIENTO|57|62662c45f1a77e72f565978d5c3bb45e85745ccdfe563dd313cabf7553bfe335
+TABLE|RESPUESTA_INTENTO
+COLUMN|RESPUESTA_INTENTO|ID|BIGINT|64|NO
+COLUMN|RESPUESTA_INTENTO|CORRECTA|BOOLEAN|1|NO
+COLUMN|RESPUESTA_INTENTO|OPCION_SELECCIONADA|CHARACTER VARYING|1|NO
+COLUMN|RESPUESTA_INTENTO|ORDEN_DESAFIO|INTEGER|32|NO
+COLUMN|RESPUESTA_INTENTO|INTENTO_ID|UUID|16|NO
+PK|RESPUESTA_INTENTO|ID
+INDEX|RESPUESTA_INTENTO|FKDAT7WNVXUASFVQXS3P0QW4PJR_INDEX_D|1|INTENTO_ID|NON_UNIQUE
+INDEX|RESPUESTA_INTENTO|PRIMARY_KEY_D|1|ID|UNIQUE
+INDEX|RESPUESTA_INTENTO|UK5I7LNREXGT7Y76WUF6LGJIE6G_INDEX_D|1|INTENTO_ID|UNIQUE
+INDEX|RESPUESTA_INTENTO|UK5I7LNREXGT7Y76WUF6LGJIE6G_INDEX_D|2|ORDEN_DESAFIO|UNIQUE
+FK|RESPUESTA_INTENTO|FKDAT7WNVXUASFVQXS3P0QW4PJR|INTENTO_ID|INTENTO_DIAGNOSTICO.ID|DELETE_RULE=3
+CONSTRAINT|RESPUESTA_INTENTO|CONSTRAINT_D|PRIMARY KEY
+CONSTRAINT|RESPUESTA_INTENTO|FKDAT7WNVXUASFVQXS3P0QW4PJR|FOREIGN KEY
+CONSTRAINT|RESPUESTA_INTENTO|UK5I7LNREXGT7Y76WUF6LGJIE6G|UNIQUE
+DATA|RESPUESTA_INTENTO|481|46d9944c1203d12ac1db6749b98054d50c761f0f557f358c0c15f199b4cebdb4
+TABLE|USUARIO
+COLUMN|USUARIO|ID|BIGINT|64|NO
+COLUMN|USUARIO|CLAVE_HASH|CHARACTER VARYING|60|NO
+COLUMN|USUARIO|CORREO|CHARACTER VARYING|254|NO
+COLUMN|USUARIO|NOMBRE|CHARACTER VARYING|120|NO
+COLUMN|USUARIO|ROL|ENUM('DOCENTE', 'ESTUDIANTE')|10|NO
+PK|USUARIO|ID
+INDEX|USUARIO|PRIMARY_KEY_2|1|ID|UNIQUE
+INDEX|USUARIO|UK2MLFR087GB1CE55F2J87O74T_INDEX_2|1|CORREO|UNIQUE
+CONSTRAINT|USUARIO|CONSTRAINT_2|PRIMARY KEY
+CONSTRAINT|USUARIO|UK2MLFR087GB1CE55F2J87O74T|UNIQUE
+DATA|USUARIO|63|9738f43eb854c615130d57034d91bc6f89e605aa2d27322e1a0008795fe7abf9</code></pre></details>
+<details><summary>Metadatos físicos posteriores</summary><pre><code>H2|2.4.240 (2025-09-22)
+TABLE|ACTIVIDAD_FORTALECIMIENTO
+COLUMN|ACTIVIDAD_FORTALECIMIENTO|ID|BIGINT|64|NO
+COLUMN|ACTIVIDAD_FORTALECIMIENTO|ACTIVO|BOOLEAN|1|NO
+COLUMN|ACTIVIDAD_FORTALECIMIENTO|CLAVE_SEMILLA|CHARACTER VARYING|80|YES
+COLUMN|ACTIVIDAD_FORTALECIMIENTO|EJERCICIO_JSON|CHARACTER LARGE OBJECT|2147483647|NO
+COLUMN|ACTIVIDAD_FORTALECIMIENTO|HABILIDAD|ENUM('AUTONOMIA_IA', 'PENSAMIENTO_CRITICO', 'RAZONAMIENTO_LOGICO', 'RESOLUCION_PROBLEMAS', 'VERIFICACION_INFORMACION')|24|NO
+COLUMN|ACTIVIDAD_FORTALECIMIENTO|NIVEL|ENUM('AVANZADO', 'EXPERTO', 'INICIAL', 'INTERMEDIO')|10|NO
+COLUMN|ACTIVIDAD_FORTALECIMIENTO|TIPO|ENUM('ALTERNATIVA', 'COMPLETAR')|11|NO
+PK|ACTIVIDAD_FORTALECIMIENTO|ID
+INDEX|ACTIVIDAD_FORTALECIMIENTO|PRIMARY_KEY_7|1|ID|UNIQUE
+INDEX|ACTIVIDAD_FORTALECIMIENTO|UK_ACTIVIDAD_FORTALECIMIENTO_CLAVE_SEMILLA_INDEX_7|1|CLAVE_SEMILLA|UNIQUE
+CONSTRAINT|ACTIVIDAD_FORTALECIMIENTO|CONSTRAINT_7|PRIMARY KEY
+CONSTRAINT|ACTIVIDAD_FORTALECIMIENTO|UK_ACTIVIDAD_FORTALECIMIENTO_CLAVE_SEMILLA|UNIQUE
+DATA|ACTIVIDAD_FORTALECIMIENTO|81|2d3355220777c527eaa465dbd3ba682b07a5cfea6ead3130e62d3f2e8d21e882
+TABLE|DESAFIO
+COLUMN|DESAFIO|ID|BIGINT|64|NO
+COLUMN|DESAFIO|ACTIVO|BOOLEAN|1|NO
+COLUMN|DESAFIO|ENUNCIADO|CHARACTER VARYING|5000|NO
+COLUMN|DESAFIO|FEEDBACK_CORRECTO|CHARACTER VARYING|2000|YES
+COLUMN|DESAFIO|FEEDBACK_INCORRECTO|CHARACTER VARYING|2000|YES
+COLUMN|DESAFIO|HABILIDAD_PRINCIPAL|ENUM('AUTONOMIA_IA', 'PENSAMIENTO_CRITICO', 'RAZONAMIENTO_LOGICO', 'RESOLUCION_PROBLEMAS', 'VERIFICACION_INFORMACION')|24|NO
+COLUMN|DESAFIO|HABILIDAD_SECUNDARIA|ENUM('AUTONOMIA_IA', 'PENSAMIENTO_CRITICO', 'RAZONAMIENTO_LOGICO', 'RESOLUCION_PROBLEMAS', 'VERIFICACION_INFORMACION')|24|YES
+COLUMN|DESAFIO|PUNTAJE_JUEGO|INTEGER|32|NO
+COLUMN|DESAFIO|RESPUESTA_CORRECTA|CHARACTER VARYING|1|NO
+COLUMN|DESAFIO|TITULO|CHARACTER VARYING|160|NO
+COLUMN|DESAFIO|OPCION_A|CHARACTER VARYING|1000|NO
+COLUMN|DESAFIO|OPCION_B|CHARACTER VARYING|1000|NO
+COLUMN|DESAFIO|OPCION_C|CHARACTER VARYING|1000|YES
+COLUMN|DESAFIO|OPCION_D|CHARACTER VARYING|1000|YES
+COLUMN|DESAFIO|MENSAJE_NIA|CHARACTER VARYING|500|YES
+COLUMN|DESAFIO|ORDEN_DIAGNOSTICO|INTEGER|32|YES
+COLUMN|DESAFIO|PUBLICADO_DIAGNOSTICO|BOOLEAN|1|YES
+PK|DESAFIO|ID
+INDEX|DESAFIO|PRIMARY_KEY_F|1|ID|UNIQUE
+INDEX|DESAFIO|UK82M9XGDGVCE0AFS8PGIJULRPI_INDEX_8|1|ORDEN_DIAGNOSTICO|UNIQUE
+CONSTRAINT|DESAFIO|CK_DESAFIO_ORDEN_POSITIVO|CHECK
+CONSTRAINT|DESAFIO|CONSTRAINT_8|PRIMARY KEY
+CONSTRAINT|DESAFIO|UK82M9XGDGVCE0AFS8PGIJULRPI|UNIQUE
+DATA|DESAFIO|11|0522dd745b0592a42c94903c0215d3ee54fbbe5bebc01a009716a1de9ffccc39
+TABLE|INTENTO_DIAGNOSTICO
+COLUMN|INTENTO_DIAGNOSTICO|ID|UUID|16|NO
+COLUMN|INTENTO_DIAGNOSTICO|AUTONOMIA_IA|INTEGER|32|NO
+COLUMN|INTENTO_DIAGNOSTICO|COMPLETADO|BOOLEAN|1|NO
+COLUMN|INTENTO_DIAGNOSTICO|FECHA_FIN|TIMESTAMP|26|YES
+COLUMN|INTENTO_DIAGNOSTICO|FECHA_INICIO|TIMESTAMP|26|YES
+COLUMN|INTENTO_DIAGNOSTICO|MEJOR_RACHA|INTEGER|32|NO
+COLUMN|INTENTO_DIAGNOSTICO|PENSAMIENTO_CRITICO|INTEGER|32|NO
+COLUMN|INTENTO_DIAGNOSTICO|PUNTAJE_JUEGO|INTEGER|32|NO
+COLUMN|INTENTO_DIAGNOSTICO|RAZONAMIENTO_LOGICO|INTEGER|32|NO
+COLUMN|INTENTO_DIAGNOSTICO|RESOLUCION_PROBLEMAS|INTEGER|32|NO
+COLUMN|INTENTO_DIAGNOSTICO|RESPUESTAS_CORRECTAS|INTEGER|32|NO
+COLUMN|INTENTO_DIAGNOSTICO|VERIFICACION_INFORMACION|INTEGER|32|NO
+COLUMN|INTENTO_DIAGNOSTICO|DESAFIOS_JSON|CHARACTER LARGE OBJECT|2147483647|YES
+COLUMN|INTENTO_DIAGNOSTICO|PROPIETARIO_ID|BIGINT|64|YES
+PK|INTENTO_DIAGNOSTICO|ID
+INDEX|INTENTO_DIAGNOSTICO|FK19TICACI7YR6S5JJW42KD1GX_INDEX_1|1|PROPIETARIO_ID|NON_UNIQUE
+INDEX|INTENTO_DIAGNOSTICO|PRIMARY_KEY_B9|1|ID|UNIQUE
+FK|INTENTO_DIAGNOSTICO|FK19TICACI7YR6S5JJW42KD1GX|PROPIETARIO_ID|USUARIO.ID|DELETE_RULE=3
+CONSTRAINT|INTENTO_DIAGNOSTICO|CONSTRAINT_1|PRIMARY KEY
+CONSTRAINT|INTENTO_DIAGNOSTICO|FK19TICACI7YR6S5JJW42KD1GX|FOREIGN KEY
+DATA|INTENTO_DIAGNOSTICO|123|fcf5f9a3aef7cf9de76a08dddd87894037a3d9dcd79d75ae54566564c19b82d3
+TABLE|MISION_IA_MIGRACION
+COLUMN|MISION_IA_MIGRACION|CLAVE|CHARACTER VARYING|80|NO
+PK|MISION_IA_MIGRACION|CLAVE
+INDEX|MISION_IA_MIGRACION|PRIMARY_KEY_8|1|CLAVE|UNIQUE
+CONSTRAINT|MISION_IA_MIGRACION|CONSTRAINT_8C|PRIMARY KEY
+DATA|MISION_IA_MIGRACION|3|683eb332c0df9f2ab99b80517781ec4ec6646b4acc36f157fdc7318e5c23cc5f
+TABLE|PRACTICA_FORTALECIMIENTO
+COLUMN|PRACTICA_FORTALECIMIENTO|ID|UUID|16|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|ACTIVIDADES_JSON|CHARACTER LARGE OBJECT|2147483647|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|FECHA_FIN|TIMESTAMP|26|YES
+COLUMN|PRACTICA_FORTALECIMIENTO|FECHA_INICIO|TIMESTAMP|26|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|HABILIDAD|ENUM('AUTONOMIA_IA', 'PENSAMIENTO_CRITICO', 'RAZONAMIENTO_LOGICO', 'RESOLUCION_PROBLEMAS', 'VERIFICACION_INFORMACION')|24|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|INSIGNIA|BOOLEAN|1|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|NIVEL|ENUM('AVANZADO', 'EXPERTO', 'INICIAL', 'INTERMEDIO')|10|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|PORCENTAJE_INICIAL|INTEGER|32|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|PUNTAJE|INTEGER|32|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|RONDA|INTEGER|32|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|DIAGNOSTICO_ID|UUID|16|NO
+COLUMN|PRACTICA_FORTALECIMIENTO|PROPIETARIO_ID|BIGINT|64|NO
+PK|PRACTICA_FORTALECIMIENTO|ID
+INDEX|PRACTICA_FORTALECIMIENTO|FK8VW0J4YRRDLAKHHATOFSD3A8C_INDEX_8|1|DIAGNOSTICO_ID|NON_UNIQUE
+INDEX|PRACTICA_FORTALECIMIENTO|FKOXJRNG61QYQFYUEDX2LLSGDIT_INDEX_8|1|PROPIETARIO_ID|NON_UNIQUE
+INDEX|PRACTICA_FORTALECIMIENTO|PRIMARY_KEY_8A|1|ID|UNIQUE
+INDEX|PRACTICA_FORTALECIMIENTO|UK_PRACTICA_FORTALECIMIENTO_DIAGNOSTICO_RONDA_INDEX_8|1|DIAGNOSTICO_ID|UNIQUE
+INDEX|PRACTICA_FORTALECIMIENTO|UK_PRACTICA_FORTALECIMIENTO_DIAGNOSTICO_RONDA_INDEX_8|2|RONDA|UNIQUE
+FK|PRACTICA_FORTALECIMIENTO|FK8VW0J4YRRDLAKHHATOFSD3A8C|DIAGNOSTICO_ID|INTENTO_DIAGNOSTICO.ID|DELETE_RULE=3
+FK|PRACTICA_FORTALECIMIENTO|FKOXJRNG61QYQFYUEDX2LLSGDIT|PROPIETARIO_ID|USUARIO.ID|DELETE_RULE=3
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|CONSTRAINT_8A|PRIMARY KEY
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|FK8VW0J4YRRDLAKHHATOFSD3A8C|FOREIGN KEY
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|FKOXJRNG61QYQFYUEDX2LLSGDIT|FOREIGN KEY
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|UKIYH0Y9DXCJ236UI1J5K5QMXY8|UNIQUE
+CONSTRAINT|PRACTICA_FORTALECIMIENTO|UK_PRACTICA_FORTALECIMIENTO_DIAGNOSTICO_RONDA|UNIQUE
+DATA|PRACTICA_FORTALECIMIENTO|17|6c2b45fcacf0e7a84a851d95cfd3aed92736b9deffe19a24e9bea7630d05c108
+TABLE|REGISTRO_AUDITORIA
+COLUMN|REGISTRO_AUDITORIA|ID|BIGINT|64|NO
+COLUMN|REGISTRO_AUDITORIA|FECHA_EVENTO|TIMESTAMP WITH TIME ZONE|32|NO
+COLUMN|REGISTRO_AUDITORIA|ACTOR_ID|BIGINT|64|NO
+COLUMN|REGISTRO_AUDITORIA|TIPO_OBJETO|ENUM('DESAFIO', 'ACTIVIDAD_FORTALECIMIENTO')|25|NO
+COLUMN|REGISTRO_AUDITORIA|OBJETO_ID|BIGINT|64|NO
+COLUMN|REGISTRO_AUDITORIA|OPERACION|ENUM('ALTA', 'EDICION', 'ACTIVACION', 'DESACTIVACION')|13|NO
+COLUMN|REGISTRO_AUDITORIA|CAMPOS_MODIFICADOS|CHARACTER VARYING|255|NO
+PK|REGISTRO_AUDITORIA|ID
+INDEX|REGISTRO_AUDITORIA|FK_AUDITORIA_ACTOR_INDEX_2|1|ACTOR_ID|NON_UNIQUE
+INDEX|REGISTRO_AUDITORIA|IDX_AUDITORIA_HISTORIAL_OBJETO|1|TIPO_OBJETO|NON_UNIQUE
+INDEX|REGISTRO_AUDITORIA|IDX_AUDITORIA_HISTORIAL_OBJETO|2|OBJETO_ID|NON_UNIQUE
+INDEX|REGISTRO_AUDITORIA|IDX_AUDITORIA_HISTORIAL_OBJETO|3|FECHA_EVENTO|NON_UNIQUE
+INDEX|REGISTRO_AUDITORIA|IDX_AUDITORIA_HISTORIAL_OBJETO|4|ID|NON_UNIQUE
+INDEX|REGISTRO_AUDITORIA|PRIMARY_KEY_23|1|ID|UNIQUE
+FK|REGISTRO_AUDITORIA|FK_AUDITORIA_ACTOR|ACTOR_ID|USUARIO.ID|DELETE_RULE=1
+CONSTRAINT|REGISTRO_AUDITORIA|CK_AUDITORIA_CAMPOS_NO_VACIOS|CHECK
+CONSTRAINT|REGISTRO_AUDITORIA|CK_AUDITORIA_OBJETO_POSITIVO|CHECK
+CONSTRAINT|REGISTRO_AUDITORIA|CONSTRAINT_23|PRIMARY KEY
+CONSTRAINT|REGISTRO_AUDITORIA|FK_AUDITORIA_ACTOR|FOREIGN KEY
+DATA|REGISTRO_AUDITORIA|0|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+TABLE|RESPUESTA_FORTALECIMIENTO
+COLUMN|RESPUESTA_FORTALECIMIENTO|PRACTICA_ID|UUID|16|NO
+COLUMN|RESPUESTA_FORTALECIMIENTO|CORRECTA|BOOLEAN|1|NO
+COLUMN|RESPUESTA_FORTALECIMIENTO|RESPUESTA|CHARACTER VARYING|120|NO
+COLUMN|RESPUESTA_FORTALECIMIENTO|ORDEN|INTEGER|32|NO
+PK|RESPUESTA_FORTALECIMIENTO|PRACTICA_ID,ORDEN
+INDEX|RESPUESTA_FORTALECIMIENTO|FKE3MTNM6OOABV29F3NHCKYXV0H_INDEX_A|1|PRACTICA_ID|NON_UNIQUE
+INDEX|RESPUESTA_FORTALECIMIENTO|PRIMARY_KEY_A|1|PRACTICA_ID|UNIQUE
+INDEX|RESPUESTA_FORTALECIMIENTO|PRIMARY_KEY_A|2|ORDEN|UNIQUE
+FK|RESPUESTA_FORTALECIMIENTO|FKE3MTNM6OOABV29F3NHCKYXV0H|PRACTICA_ID|PRACTICA_FORTALECIMIENTO.ID|DELETE_RULE=3
+CONSTRAINT|RESPUESTA_FORTALECIMIENTO|CONSTRAINT_A|CHECK
+CONSTRAINT|RESPUESTA_FORTALECIMIENTO|CONSTRAINT_A0|PRIMARY KEY
+CONSTRAINT|RESPUESTA_FORTALECIMIENTO|FKE3MTNM6OOABV29F3NHCKYXV0H|FOREIGN KEY
+DATA|RESPUESTA_FORTALECIMIENTO|57|62662c45f1a77e72f565978d5c3bb45e85745ccdfe563dd313cabf7553bfe335
+TABLE|RESPUESTA_INTENTO
+COLUMN|RESPUESTA_INTENTO|ID|BIGINT|64|NO
+COLUMN|RESPUESTA_INTENTO|CORRECTA|BOOLEAN|1|NO
+COLUMN|RESPUESTA_INTENTO|OPCION_SELECCIONADA|CHARACTER VARYING|1|NO
+COLUMN|RESPUESTA_INTENTO|ORDEN_DESAFIO|INTEGER|32|NO
+COLUMN|RESPUESTA_INTENTO|INTENTO_ID|UUID|16|NO
+PK|RESPUESTA_INTENTO|ID
+INDEX|RESPUESTA_INTENTO|FKDAT7WNVXUASFVQXS3P0QW4PJR_INDEX_D|1|INTENTO_ID|NON_UNIQUE
+INDEX|RESPUESTA_INTENTO|PRIMARY_KEY_D|1|ID|UNIQUE
+INDEX|RESPUESTA_INTENTO|UK5I7LNREXGT7Y76WUF6LGJIE6G_INDEX_D|1|INTENTO_ID|UNIQUE
+INDEX|RESPUESTA_INTENTO|UK5I7LNREXGT7Y76WUF6LGJIE6G_INDEX_D|2|ORDEN_DESAFIO|UNIQUE
+FK|RESPUESTA_INTENTO|FKDAT7WNVXUASFVQXS3P0QW4PJR|INTENTO_ID|INTENTO_DIAGNOSTICO.ID|DELETE_RULE=3
+CONSTRAINT|RESPUESTA_INTENTO|CONSTRAINT_D|PRIMARY KEY
+CONSTRAINT|RESPUESTA_INTENTO|FKDAT7WNVXUASFVQXS3P0QW4PJR|FOREIGN KEY
+CONSTRAINT|RESPUESTA_INTENTO|UK5I7LNREXGT7Y76WUF6LGJIE6G|UNIQUE
+DATA|RESPUESTA_INTENTO|481|46d9944c1203d12ac1db6749b98054d50c761f0f557f358c0c15f199b4cebdb4
+TABLE|USUARIO
+COLUMN|USUARIO|ID|BIGINT|64|NO
+COLUMN|USUARIO|CLAVE_HASH|CHARACTER VARYING|60|NO
+COLUMN|USUARIO|CORREO|CHARACTER VARYING|254|NO
+COLUMN|USUARIO|NOMBRE|CHARACTER VARYING|120|NO
+COLUMN|USUARIO|ROL|ENUM('DOCENTE', 'ESTUDIANTE')|10|NO
+PK|USUARIO|ID
+INDEX|USUARIO|PRIMARY_KEY_2|1|ID|UNIQUE
+INDEX|USUARIO|UK2MLFR087GB1CE55F2J87O74T_INDEX_2|1|CORREO|UNIQUE
+CONSTRAINT|USUARIO|CONSTRAINT_2|PRIMARY KEY
+CONSTRAINT|USUARIO|UK2MLFR087GB1CE55F2J87O74T|UNIQUE
+DATA|USUARIO|63|9738f43eb854c615130d57034d91bc6f89e605aa2d27322e1a0008795fe7abf9</code></pre></details>
+<p>La copia migrada arrancó con <code>demo-local</code>, <code>ddl-auto=validate</code> e inicialización SQL deshabilitada. El acceso del 8081 respondió HTTP 200. No se añadieron eventos históricos ni se activó el registro automático.</p>
+</section>
+<section>
+<h2>Evidencias de esta etapa</h2>
+<p>Pasaron las 25 pruebas de referencia y las 29 de la suite final. Las cuatro nuevas comprobaron persistencia, enums por nombre, carga diferida, orden del historial, restricciones obligatorias y protección del actor frente a borrados en cascada. Usaron una H2 en memoria con el DDL de V005.</p>
+<details><summary>Suite de referencia</summary><pre><code>[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 19.29 s -- in cl.ipss.misionia.MisionIaApplicationTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.790 s -- in cl.ipss.misionia.service.BancoFortalecimientoTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.221 s -- in cl.ipss.misionia.service.CampusServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.749 s -- in cl.ipss.misionia.service.DesafioDtoTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.734 s -- in cl.ipss.misionia.service.FortalecimientoServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.210 s -- in cl.ipss.misionia.service.InterfacesServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.150 s -- in cl.ipss.misionia.service.SeguridadDiagnosticoTest
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS</code></pre></details>
+<details><summary>Suite final</summary><pre><code>[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.14 s -- in cl.ipss.misionia.MisionIaApplicationTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.588 s -- in cl.ipss.misionia.service.BancoFortalecimientoTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.194 s -- in cl.ipss.misionia.service.CampusServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.633 s -- in cl.ipss.misionia.service.DesafioDtoTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.628 s -- in cl.ipss.misionia.service.FortalecimientoServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.219 s -- in cl.ipss.misionia.service.InterfacesServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.035 s -- in cl.ipss.misionia.service.RegistroAuditoriaTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.000 s -- in cl.ipss.misionia.service.SeguridadDiagnosticoTest
+[INFO] Tests run: 29, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS</code></pre></details>
+<table><thead><tr><th scope="col">Aspecto de la rúbrica indicado</th><th scope="col">Evidencia del proyecto</th></tr></thead><tbody>
+<tr><td>Modelo de datos y relaciones</td><td>Siete entidades, claves y referencias históricas diferenciadas.</td></tr>
+<tr><td>Validaciones e integridad</td><td>Campos obligatorios, FK sin cascada, validaciones SQL y conservación de los datos anteriores.</td></tr>
+<tr><td>Auditoría</td><td>Modelo de eventos, actor, objeto y operación. La captura automática corresponde a una etapa posterior.</td></tr>
+</tbody></table>
+<p>La relación se expone con base en los aspectos indicados para el punto 5.</p>
+</section>
+</main></body></html>

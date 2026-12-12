@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Misión IA EVA 3 · Bases de datos y ambientes</title>
+<style>
+:root{color-scheme:light;background:#f5f8fc;color:#172337;font:1rem/1.6 system-ui}
+main{max-width:72rem;margin:2.5rem auto;padding:0 1rem}
+section{background:white;padding:1rem 1.4rem;margin:1.3rem 0;border-radius:.75rem}
+pre{background:#edf2f8;padding:1rem;overflow:auto}code{font-family:ui-monospace,monospace}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:.65rem;border-bottom:1px solid #ccd7e6}
+a{color:#174e9b}.tabla{overflow:auto}
+.capturas-supabase figure{margin:1.4rem 0;padding:1rem;border:1px solid #ccd7e6;border-radius:.5rem}
+.capturas-supabase img{display:block;max-width:100%;height:auto}
+.capturas-supabase figcaption{margin-top:.6rem}
+.capturas-pendientes{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem}
+.capturas-pendientes p{margin:0;padding:.75rem;border:1px dashed #8192a8;border-radius:.5rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Bases de datos y ambientes</h1>
+<p>Misión IA EVA 3 · Evidencia de los puntos 13 al 19</p>
+
+<section>
+<h2>13. Comparación de SGBD</h2>
+<div class="tabla">
+<table>
+<thead><tr><th>SGBD</th><th>Modelo, integridad y transacciones</th><th>Escalabilidad y seguridad</th><th>Integración Java y pertinencia</th></tr></thead>
+<tbody>
+<tr><th scope="row">H2</th><td>Relacional, tablas, PK, FK y transacciones. Ejecuta en memoria o en archivo.</td><td>Modo embebido o servidor, mecanismos de cifrado y conexiones protegidas.</td><td>JDBC y JPA. Reproducible para desarrollo, pruebas y demo. El dialecto y la operación difieren de PostgreSQL. <a href="https://h2database.com/html/features.html">H2 Features</a></td></tr>
+<tr><th scope="row">PostgreSQL</th><td>Relacional, restricciones declarativas, transacciones, MVCC, UUID y JSON.</td><td>Roles, TLS, opciones de replicación. En Supabase, capacidad y conexiones dependen del proyecto.</td><td>pgJDBC, Hibernate y Spring Data JPA. Producción para usuarios, evaluaciones, prácticas e historial. Requiere gestionar conexiones y migraciones. <a href="https://www.postgresql.org/docs/current/ddl-constraints.html">Restricciones</a> · <a href="https://supabase.com/docs/guides/database/connecting-to-postgres/pooling-and-limits">Límites</a></td></tr>
+<tr><th scope="row">MongoDB</th><td>Documentos BSON, validadores e índices, transacciones multidocumento. La aplicación administra referencias entre colecciones.</td><td>Réplicas, sharding, roles y TLS. El diseño de la distribución afecta el rendimiento.</td><td>Driver Java. Implementado para los apuntes de Biblioteca con documentos e índices. Su operación supone un almacén adicional. <a href="https://www.mongodb.com/docs/manual/core/schema-validation/">Validación</a> · <a href="https://www.mongodb.com/docs/manual/sharding/">Sharding</a> · <a href="https://www.mongodb.com/docs/drivers/java/sync/current/crud/transactions/">Java</a></td></tr>
+<tr><th scope="row">Cloud Firestore</th><td>Documentos, colecciones, subcolecciones, índices y transacciones atómicas. Integridad entre documentos a cargo de la aplicación.</td><td>Servicio gestionado. Los índices y la contención afectan el escalado. IAM para el SDK servidor y Security Rules para clientes web y móviles.</td><td>SDK Java. Adecuado para sincronización en tiempo real. El núcleo relacional y sus informes requerirían rediseño. <a href="https://firebase.google.com/docs/firestore/data-model">Modelo</a> · <a href="https://firebase.google.com/docs/firestore/manage-data/transactions">Transacciones</a> · <a href="https://firebase.google.com/docs/firestore/security/iam">IAM</a></td></tr>
+</tbody></table>
+</div>
+</section>
+
+<section>
+<h2>14. Desarrollo</h2>
+<p>La H2 permanente se promovió tras validar JOINED y auditoría. El modo con Biblioteca añade MongoDB local autenticado. <a href="ensayo-migracion-h2-2026-12-11.md">Migración H2</a> · <a href="punto-31-biblioteca-local.html">Operación del ambiente local</a>.</p>
+<p>Se conserva H2 de archivo, el perfil <code>demo-local</code> con validación del esquema y acceso por loopback, y <code>preparar-demo</code> para preparar una base H2 nueva. Se reutilizaron las propiedades comunes. El trabajo local actual usa la copia aislada del punto 6.</p>
+<pre>Desarrollo local → JDBC H2 de archivo
+Pruebas          → JDBC H2 en memoria
+Producción       → HikariCP → pgJDBC → PostgreSQL</pre>
+</section>
+
+<section>
+<h2>15. Pruebas</h2>
+<p>Los contextos de prueba siguen usando URLs H2 en memoria y semillas diferenciadas. La suite anterior cubre herencia, UUID, restricciones, auditoría, rollback, concurrencia, búsquedas, páginas e informes en H2. Las nuevas comprobaciones cubren rechazo de configuración insegura en <code>prod</code>, perfiles de aprovisionamiento, selección de tipos por dialecto y conservación de capturas Unicode extensas y valores nulos legados.</p>
+<p><strong>53 pruebas aprobadas</strong>, incluidas las 49 de referencia y cuatro nuevas. El registro de ejecución local se conserva en <code>target/punto1319-pruebas.log</code>.</p>
+</section>
+
+<section>
+<h2>16. Producción</h2>
+<p><code>ProduccionConfig</code> comprueba la URL JDBC, el usuario, la presencia de contraseña, el controlador y los controles de arranque antes de inicializar la persistencia. Rechaza H2 y perfiles de demostración combinados. Spring Security y BCrypt conservan la autenticación.</p>
+<pre><code>spring.datasource.driver-class-name=org.postgresql.Driver
+spring.jpa.hibernate.ddl-auto=validate
+spring.h2.console.enabled=false</code></pre>
+<p><code>spring.sql.init.mode=never</code> se hereda de la configuración común. En producción, la creación del docente y la importación de ambos bancos se habilitan solo con <code>prod,aprovisionar-prod</code>. Después del aprovisionamiento, el arranque normal usa <code>prod</code>.</p>
+<p>Un intento de arranque con <code>prod</code> y URL H2 fue rechazado antes de iniciar HikariCP. El resultado quedó en <code>target/punto1319-prod-rechazo.log</code>.</p>
+</section>
+
+<section>
+<h2>17. PostgreSQL y Supabase</h2>
+<p>Se añadió el controlador JDBC PostgreSQL 42.7.15. <code>V001__esquema_inicial.sql</code> crea el esquema <code>misionia</code> desde una base vacía. Incluye PK, FK, UUID, restricciones, los subtipos JOINED, las tablas de respuestas y los índices de historial. V005 y V006 de H2 permanecen como evidencia histórica.</p>
+<pre>Usuario ← EvaluaciónEstudiante (UUID)
+              ├─ IntentoDiagnostico ← RespuestaIntento
+              └─ PracticaFortalecimiento ← RespuestaFortalecimiento
+                     └── FK al IntentoDiagnostico
+Usuario ← RegistroAuditoria</pre>
+<pre><code>@JdbcTypeCode(TextoJsonJdbc.CODIGO)
+private String desafiosJson;</code></pre>
+<p>Los tres campos de capturas siguen siendo <code>String</code>. Hibernate selecciona CLOB materializado en H2 y texto materializado en PostgreSQL. Se conserva la estructura H2. La variante PostgreSQL se comprueba mediante sus metadatos de dialecto. El esquema se instaló en Supabase y la aplicación superó la validación de Hibernate con PostgreSQL. La compatibilidad funcional se verificó con datos sintéticos en un servidor PostgreSQL separado, como se describe más adelante.</p>
+<p>Antes del reinicio local se cerraron las conexiones y se verificó que el respaldo de la copia aislada tuviera el mismo SHA-256 que el archivo de origen. La ruta y la huella quedaron en <code>target/punto1319-respaldo.txt</code>.</p>
+<p>La conexión JDBC usa un rol limitado y <code>currentSchema=misionia</code>. Las pruebas locales cubrieron restricciones, transacciones, concurrencia, consultas y paginación. La restauración y las escrituras de prueba a través del pooler de Supabase quedan fuera de esta validación. Mantener el esquema fuera de la exposición de la Data API si se usa exclusivamente por JDBC.</p>
+<p><a href="https://docs.hibernate.org/orm/7.4/introduction/html_single/Hibernate_Introduction.html">Hibernate ORM</a> · <a href="https://jdbc.postgresql.org/changelogs/2026-11-23-42.7.15-release/">pgJDBC 42.7.15</a> · <a href="https://supabase.com/docs/guides/database/connecting-to-postgres">Conexión en Supabase</a></p>
+</section>
+
+<section>
+<h2>18. Variables de entorno</h2>
+<p><code>.env.example</code> muestra los nombres estándar <code>SPRING_PROFILES_ACTIVE</code>, <code>SPRING_DATASOURCE_URL</code>, <code>SPRING_DATASOURCE_USERNAME</code> y <code>SPRING_DATASOURCE_PASSWORD</code>. Las variables deben estar disponibles en el proceso de Java. Git ignora las variantes privadas y conserva el ejemplo. La contraseña se entrega por separado de la URL.</p>
+</section>
+
+<section>
+<h2>19. HikariCP</h2>
+<p>Se reutilizó el pool que Spring Boot ya configura. Los parámetros iniciales son exclusivos de <code>prod</code>.</p>
+<pre><code>maximum-pool-size=4
+minimum-idle=1
+connection-timeout=10000
+validation-timeout=3000
+idle-timeout=300000
+max-lifetime=1500000</code></pre>
+<p>Medir el uso del pool y comprobar el límite efectivo del proyecto antes de ajustar conexiones por réplica. Para el backend persistente se propone la conexión directa o el pooler en modo sesión, con <code>sslmode=verify-full</code> y la CA del proyecto.</p>
+<p><a href="https://docs.spring.io/spring-boot/reference/data/sql.html">Spring Boot y HikariCP</a> · <a href="https://github.com/brettwooldridge/HikariCP#configuration-knobs">Parámetros HikariCP</a> · <a href="https://supabase.com/docs/guides/database/connection-management">Conexiones Supabase</a> · <a href="https://jdbc.postgresql.org/documentation/ssl/">TLS en pgJDBC</a></p>
+</section>
+
+<section aria-labelledby="capturas-supabase">
+<h2 id="capturas-supabase">Evidencias de configuración de Supabase</h2>
+<p>La galería reúne 25 capturas numeradas. Las versiones publicables ocultan rutas personales e identificadores de conexión cuando no aportan a la evidencia. Las imágenes con recuentos muestran el estado observado durante la revisión.</p>
+<div class="capturas-supabase">
+<figure>
+<img src="evidencias/13-19-supabase/01-proyectos-previos-pausados.png" alt="Proyectos anteriores pausados en el panel" loading="lazy">
+<figcaption><strong>1.</strong> El panel muestra dos proyectos anteriores pausados, antes de crear el proyecto independiente de Misión IA.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/02-formulario-proyecto.png" alt="Formulario de creación de proyecto" loading="lazy">
+<figcaption><strong>2.</strong> Formulario inicial de creación. La contraseña de la base aparece como un campo vacío.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/03-opciones-data-api-antes-de-ajuste.png" alt="Opciones iniciales de acceso a datos" loading="lazy">
+<figcaption><strong>3.</strong> El formulario mostraba Data API marcada antes del ajuste. La usuaria informó que la deshabilitó en el proyecto creado. Esta captura registra el estado inicial.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/04-proyecto-creado-healthy.png" alt="Panel de MisionIA-EVA3 con estado Healthy" loading="lazy">
+<figcaption><strong>4.</strong> Supabase muestra el proyecto creado y en estado Healthy. El panel aún no registra migraciones.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/05-selector-conexion.png" alt="Selector de integración de Supabase" loading="lazy">
+<figcaption><strong>5.</strong> El panel ofrece varias formas de conectar el proyecto. Esta captura corresponde a la apertura del selector.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/06-metodos-conexion.png" alt="Opciones Direct connection, Transaction pooler y Session pooler" loading="lazy">
+<figcaption><strong>6.</strong> Comparación de los métodos de conexión disponibles en el panel, antes de elegir el modo final.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/07-session-pooler-jdbc.png" alt="Session pooler seleccionado en formato JDBC" loading="lazy">
+<figcaption><strong>7.</strong> Selección del modo Session pooler y del formato JDBC para Spring Boot.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/08-cadena-jdbc.png" alt="Vista parcial de la cadena JDBC" loading="lazy">
+<figcaption><strong>8.</strong> El panel muestra el comienzo de la cadena JDBC del pooler. La parte visible contiene datos de conexión sin contraseña.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/09-parametros-conexion.png" alt="Parámetros del pooler en el panel" loading="lazy">
+<figcaption><strong>9.</strong> El panel presenta host, puerto, base y nombre de usuario administrativo. Estos datos identifican el punto de conexión y la cuenta.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/10-parametros-conexion-revision.png" alt="Revisión de los parámetros en el selector de conexión" loading="lazy">
+<figcaption><strong>10.</strong> Segunda vista de los mismos parámetros, con el encabezado del selector. Registra la revisión antes de una futura conexión.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/11-esquema-public-sin-tablas.png" alt="Visualizador del esquema public sin tablas" loading="lazy">
+<figcaption><strong>11.</strong> El visualizador informa que el esquema public estaba vacío en ese momento. La aplicación usará el esquema privado misionia.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/12-ssl-antes-de-activar.png" alt="Configuración SSL con la aplicación obligatoria desactivada" loading="lazy">
+<figcaption><strong>12.</strong> Estado anterior a exigir SSL en el servidor. La pantalla muestra la opción de descargar el certificado. La usuaria informó que lo descargó.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/13-editor-sql-vacio.png" alt="SQL Editor abierto con una consulta vacía" loading="lazy">
+<figcaption><strong>13.</strong> El editor estaba preparado para recibir el script manual. En la captura todavía no hay instrucciones SQL ni resultados.</figcaption>
+</figure>
+</div>
+<h3>Creación, conexión y comprobaciones en Supabase</h3>
+<div class="capturas-supabase">
+<figure>
+<img src="evidencias/13-19-supabase/14-supabase-aviso-rls.png" alt="Advertencia previa de Supabase sobre Row Level Security (RLS). La pantalla registra el aviso durante la preparaci&#243;n. El acceso verificado posteriormente corresponde al rol JDBC restringido." loading="lazy">
+<figcaption><strong>14.</strong> Advertencia previa de Supabase sobre Row Level Security (RLS). La pantalla registra el aviso durante la preparaci&#243;n. El acceso verificado posteriormente corresponde al rol JDBC restringido.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/15-supabase-tablas-creadas-parte1.png" alt="Primera parte del resultado SQL que enumera las tablas creadas en el esquema misionia." loading="lazy">
+<figcaption><strong>15.</strong> Primera parte del resultado SQL que enumera las tablas creadas en el esquema misionia.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/16-supabase-tablas-creadas-parte2.png" alt="Segunda parte del listado SQL. Junto con la captura anterior, completa las nueve tablas." loading="lazy">
+<figcaption><strong>16.</strong> Segunda parte del listado SQL. Junto con la captura anterior, completa las nueve tablas.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/17-supabase-conexion-administrativa-ssl.png" alt="Sesi&#243;n administrativa de psql establecida con TLS 1.3 durante la configuraci&#243;n." loading="lazy">
+<figcaption><strong>17.</strong> Sesi&#243;n administrativa de psql establecida con TLS 1.3 durante la configuraci&#243;n.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/18-supabase-conexion-usuario-aplicacion.png" alt="Sesi&#243;n de psql del rol de aplicaci&#243;n establecida con TLS 1.3." loading="lazy">
+<figcaption><strong>18.</strong> Sesi&#243;n de psql del rol de aplicaci&#243;n establecida con TLS 1.3.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/19-supabase-verificacion-permisos.png" alt="Consulta de privilegios efectivos en Supabase. El rol de aplicaci&#243;n puede consultar e insertar eventos de auditor&#237;a. La modificaci&#243;n y la eliminaci&#243;n est&#225;n denegadas." loading="lazy">
+<figcaption><strong>19.</strong> Consulta de privilegios efectivos en Supabase. El rol de aplicaci&#243;n puede consultar e insertar eventos de auditor&#237;a. La modificaci&#243;n y la eliminaci&#243;n est&#225;n denegadas.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/20-supabase-arranque-spring-boot.png" alt="Spring Boot inicia con el perfil prod. HikariCP obtiene una conexi&#243;n PostgreSQL y Tomcat escucha en el puerto 8081." loading="lazy">
+<figcaption><strong>20.</strong> Spring Boot inicia con el perfil prod. HikariCP obtiene una conexi&#243;n PostgreSQL y Tomcat escucha en el puerto 8081.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/21-supabase-verificacion-antes-de-carga.png" alt="Consulta previa a la carga. Los bancos y el recuento de docentes est&#225;n en cero." loading="lazy">
+<figcaption><strong>21.</strong> Consulta previa a la carga. Los bancos y el recuento de docentes est&#225;n en cero.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/22-supabase-aprovisionamiento-exitoso.png" alt="Consulta posterior. Se comprobaron ocho misiones publicadas, ocho actividades activas, 72 archivadas y una cuenta docente." loading="lazy">
+<figcaption><strong>22.</strong> Consulta posterior. Se comprobaron ocho misiones publicadas, ocho actividades activas, 72 archivadas y una cuenta docente.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/23-supabase-acceso-docente.png" alt="Centro de control abierto despu&#233;s del inicio de sesi&#243;n docente en la instancia conectada a Supabase." loading="lazy">
+<figcaption><strong>23.</strong> Centro de control abierto despu&#233;s del inicio de sesi&#243;n docente en la instancia conectada a Supabase.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/24-supabase-banco-diagnostico.png" alt="Banco de diagn&#243;stico de EVA 3. El contador de la pantalla indica ocho registros." loading="lazy">
+<figcaption><strong>24.</strong> Banco de diagn&#243;stico de EVA 3. El contador de la pantalla indica ocho registros.</figcaption>
+</figure>
+<figure>
+<img src="evidencias/13-19-supabase/25-supabase-banco-fortalecimiento.png" alt="Banco de Fortalecimiento de EVA 3 con la pesta&#241;a Activas seleccionada y ocho registros. El total archivado se verifica en la captura 22." loading="lazy">
+<figcaption><strong>25.</strong> Banco de Fortalecimiento de EVA 3 con la pesta&#241;a Activas seleccionada y ocho registros. El total archivado se verifica en la captura 22.</figcaption>
+</figure>
+</div>
+<h3>Arranque histórico en 8081 con PostgreSQL Supabase</h3>
+<p>En la revisión se confirmó el arranque con <code>iniciar-prod.ps1</code>: perfil <code>prod</code>, conexión JDBC por el Session pooler con <code>sslmode=verify-full</code>, inicio de HikariCP y validación del esquema <code>misionia</code>. Tomcat escuchó en el puerto 8081 y la pantalla de acceso respondió en el navegador.</p>
+<p>El 5 de diciembre de 2026 se verificó el aprovisionamiento en PostgreSQL con una consulta de solo lectura. Antes de la carga, los bancos y las cuentas docentes estaban vacíos. Después de la carga se contabilizaron ocho misiones publicadas, ocho actividades de Fortalecimiento activas, 72 archivadas y una cuenta docente. El formulario de acceso respondió en el puerto 8081.</p>
+<h3>Validación funcional de PostgreSQL</h3>
+<p>El 5 de diciembre de 2026 se confirmó manualmente en Supabase el inicio de sesión docente, el centro de control y la disponibilidad de ambos bancos. La revisión comprobó ocho misiones de diagnóstico y 80 actividades de Fortalecimiento, de las cuales ocho están activas y 72 archivadas.</p>
+<p>Para las pruebas con escrituras se usó PostgreSQL 17.12 en un clúster local separado, accesible solo por loopback. Se prepararon cuatro bases con copias del SQL de aprovisionamiento, sus permisos restringidos y datos sintéticos. Las pruebas reutilizaron los servicios y el controlador pgJDBC del proyecto. Hibernate validó el esquema existente. Se ejecutaron 19 casos en PostgreSQL, todos aprobados.</p>
+<table>
+<thead><tr><th scope="col">Ámbito</th><th scope="col">Resultado</th></tr></thead>
+<tbody>
+<tr><th scope="row">JOINED, UUID y restricciones</th><td>7 casos. Persistencia de ambos subtipos con el UUID de la fila raíz, filtros de historial, texto Unicode y restricciones de datos y rondas.</td></tr>
+<tr><th scope="row">Auditoría y transacciones</th><td>5 casos. Registro de cambios efectivos, actor, rollback del banco si falla la auditoría y rollback conjunto de un evento ya persistido.</td></tr>
+<tr><th scope="row">Respuestas de Fortalecimiento</th><td>4 casos. Persistencia, confirmaciones concurrentes, reutilización de rondas y compatibilidad con respuestas anteriores.</td></tr>
+<tr><th scope="row">Búsquedas, filtros y paginación</th><td>3 casos. Filtros antes de paginar, orden, informes y búsqueda en los bancos sin incluir las soluciones.</td></tr>
+<tr><th scope="row">Permisos de aplicación</th><td>La comprobación SQL adicional confirmó SELECT e INSERT sobre auditoría y un rollback sin registros residuales. UPDATE y DELETE se denegaron con SQLSTATE 42501.</td></tr>
+</tbody>
+</table>
+<p>En la copia de pruebas se separaron las comprobaciones negativas en transacciones independientes porque PostgreSQL aborta la transacción tras el primer error de restricción. Se conservaron las aserciones originales. La suite de 53 pruebas de H2 queda como evidencia previa.</p>
+<p>La validación sintética cubre el motor, los servicios y los permisos del esquema. El transporte TLS, el pooler y el acceso docente corresponden a la comprobación real en Supabase. Las pruebas sintéticas se ejecutaron exclusivamente en PostgreSQL local.</p>
+<h3>Verificaciones fuera del alcance</h3><p>Quedan pendientes la restauración de respaldos y una validación integral de escrituras sintéticas a través del pooler administrado. Los 19 casos funcionales se ejecutaron en PostgreSQL local y las 53 pruebas previas corresponden a H2.</p>
+</section>
+</main>
+</body>
+</html>

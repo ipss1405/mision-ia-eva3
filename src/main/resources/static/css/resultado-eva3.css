@@ -1,0 +1,438 @@
+.pagina-resultado {
+    --resultado-tinta: #0b2530;
+    --resultado-menta: #9fffea;
+    --resultado-ambar: #ffbf69;
+    --resultado-blanco: #edf7f5;
+    display: block;
+    min-height: 100vh;
+    margin: 0;
+    padding: 0;
+    color: var(--resultado-blanco);
+    background-color: #0b2530;
+    background-image: linear-gradient(180deg, #071c2726, transparent 50%, #0b2530 100%),
+        url("/img/eva3/sala-analisis.webp");
+    background-size: 100% 100%, min(1672px, max(100%, 177.7vh)) auto;
+    background-position: center top;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+}
+
+.resultado {
+    width: min(calc(100% - 24px), 1080px);
+    margin-inline: auto;
+    padding-block: 10px 20px;
+}
+
+.resultado-cabecera,
+.resultado-cabecera nav,
+.resultado-acciones,
+.resultado-informe form {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.resultado-cabecera {
+    justify-content: flex-end;
+}
+
+.resultado-cabecera-secundaria {
+    justify-content: space-between;
+    padding: 6px 12px;
+    border: 1px solid #9fffea50;
+    border-radius: 10px;
+    background: #0b2530ed;
+}
+
+.resultado-marca {
+    color: var(--resultado-menta);
+    font-size: .8rem;
+    font-weight: 800;
+    letter-spacing: .045em;
+    text-transform: uppercase;
+}
+
+.resultado-cabecera a,
+.resultado-cabecera button {
+    display: inline-grid;
+    place-items: center;
+    min-height: 36px;
+    padding: 4px 12px;
+    font-size: .75rem;
+}
+
+.resultado-titulo {
+    width: fit-content;
+    margin: 9px auto 8px;
+    text-align: center;
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: #0b2530e8;
+}
+
+.resultado-titulo h1 {
+    margin: 0;
+    font-size: clamp(1.65rem, 4vw, 2.45rem);
+    line-height: 1.1;
+}
+
+.resultado-titulo p {
+    margin: 4px 0 0;
+}
+
+.resultado-columnas {
+    position: relative;
+    width: min(100%, 680px);
+    margin-inline: auto;
+}
+
+.resultado-columna {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+}
+
+.resultado-panel {
+    min-width: 0;
+    padding: 9px 12px;
+    border: 1px solid #9fffea60;
+    border-radius: 10px;
+    background: #0b2530ef;
+    color: var(--resultado-blanco);
+}
+
+.resultado-panel h2 {
+    margin: 0 0 6px;
+    color: var(--resultado-blanco);
+    font-size: 1.08rem;
+}
+
+.resultado p {
+    color: var(--resultado-blanco);
+    font-size: .89rem;
+    line-height: 1.4;
+}
+
+.resultado-general {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid #9fffea29;
+}
+
+.resultado-general h2 {
+    margin: 0;
+}
+
+.resultado-metricas {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 4px 10px;
+    margin: 0;
+    padding: 5px 8px;
+    border: 1px solid #ffbf6975;
+    border-radius: 7px;
+    background: #47311bb5;
+}
+
+.resultado-metricas dt {
+    font-size: .67rem;
+    line-height: 1.15;
+}
+
+.resultado-metricas dd {
+    margin: 2px 0 0;
+    color: var(--resultado-ambar);
+    font-size: .88rem;
+    line-height: 1.15;
+    font-weight: 800;
+}
+
+.resultado-habilidades {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.resultado-habilidades li {
+    min-width: 0;
+}
+
+.resultado-habilidad-cabecera {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 3px 5px;
+}
+
+.resultado-habilidades h3,
+.resultado-habilidades .resultado-nivel {
+    margin: 0;
+    font-size: .81rem;
+    line-height: 1.25;
+}
+
+.resultado-habilidades strong {
+    flex: none;
+    color: var(--resultado-menta);
+    font-size: .77rem;
+    white-space: nowrap;
+}
+
+.resultado-habilidades progress {
+    display: block;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    margin-top: 4px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 5px;
+    background: #244957;
+}
+
+.resultado-habilidades progress::-webkit-progress-bar {
+    background: #244957;
+    border-radius: 5px;
+}
+
+.resultado-habilidades progress::-webkit-progress-value {
+    background: #28d9b4;
+    border-radius: 5px;
+}
+
+.resultado-habilidades progress::-moz-progress-bar {
+    background: #28d9b4;
+    border-radius: 5px;
+}
+
+.resultado-nia {
+    position: relative;
+    width: 136px;
+    margin: 8px 0 0 auto;
+}
+
+.resultado-nia img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.resultado-nia button:not([hidden]) {
+    position: absolute;
+    inset-block-start: 10%;
+    inset-inline-end: 0;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    color: var(--resultado-blanco);
+    background: transparent;
+    cursor: pointer;
+}
+
+.resultado-nia button span {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--resultado-menta);
+    border-radius: 6px;
+    background: var(--resultado-tinta);
+}
+
+.resultado-nia button svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.resultado-solo-lector {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.resultado :is(.btn-primary, .perfil-ruta) {
+    min-height: 44px;
+    padding: 7px 13px;
+    font-size: .78rem;
+    text-align: center;
+}
+
+.resultado-acciones {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    width: min(100%, 630px);
+    margin: 10px auto 0;
+}
+
+.resultado .resultado-boton {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    padding: 6px 12px;
+    border: 1px solid #ffe8ba;
+    border-radius: 100px;
+    background: linear-gradient(180deg, #ffebc6, #ffcd87 54%, #eeb16d);
+    box-shadow: inset 0 1px #fff7e4, inset 0 -2px #ad754055, 0 3px 0 #78512f, 0 5px 10px #03121b59;
+    color: #112832;
+    font: 800 .78rem / 1.22 "Segoe UI", Arial, sans-serif;
+    letter-spacing: .045em;
+    text-align: center;
+    text-decoration: none;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: transform .14s ease, box-shadow .14s ease;
+}
+
+.resultado .resultado-boton:hover {
+    box-shadow: inset 0 1px #fff7e4, 0 3px 0 #78512f, 0 5px 12px #ffbf6940;
+}
+
+.resultado .resultado-boton:active {
+    transform: translateY(2px);
+}
+
+.resultado p.resultado-ruta {
+    width: fit-content;
+    max-width: 100%;
+    margin: 10px auto 0;
+}
+
+.resultado .resultado-boton-secundario {
+    padding-inline: 18px;
+    border-color: #9fffea87;
+    background: linear-gradient(180deg, #194652, #0b2530);
+    box-shadow: inset 0 1px #9fffea29, 0 2px 0 #08212a, 0 4px 8px #03121b55;
+    color: var(--resultado-menta);
+    font-size: .73rem;
+}
+
+.resultado .resultado-boton-secundario:hover {
+    box-shadow: inset 0 1px #9fffea53, 0 2px 0 #08212a, 0 4px 8px #28d9b43d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .resultado .resultado-boton { transition: none; }
+}
+
+.resultado-informe {
+    width: min(calc(100% - 24px), 595px);
+    max-height: calc(100% - 24px);
+    overflow: auto;
+}
+
+.resultado-informe::backdrop {
+    background: #041318a8;
+}
+
+.resultado-informe form {
+    justify-content: flex-end;
+    margin-top: 12px;
+}
+
+.resultado :is(a, button):focus-visible {
+    outline: 2px solid var(--resultado-menta);
+    outline-offset: 3px;
+}
+
+@media (min-width: 1060px) {
+    .resultado-nia {
+        position: absolute;
+        inset-block-start: 40px;
+        inset-inline-start: calc(100% + 12px);
+        width: clamp(148px, calc(50vw - 370px), 235px);
+        margin: 0;
+    }
+}
+
+@media (max-width: 1059px) {
+    .pagina-resultado {
+        background-image: linear-gradient(180deg, #071c2726, transparent 220px, #0b2530 580px),
+            url("/img/eva3/sala-analisis-movil.webp");
+        background-size: 100% 100%, max(100%, 1030px) auto;
+        background-position: 57% top;
+    }
+
+    .resultado-titulo {
+        margin-inline: auto;
+        max-width: calc(100% - 90px);
+    }
+
+    .resultado-nia {
+        position: absolute;
+        inset-block-end: calc(100% + 1px);
+        inset-inline-end: 0;
+        width: 65px;
+        margin: 0;
+    }
+
+    .resultado-nia button:not([hidden]) {
+        inset-block-start: 0;
+        inset-inline-end: -8px;
+    }
+
+    .resultado-nia button span {
+        width: 25px;
+        height: 25px;
+    }
+}
+
+@media (max-width: 540px) {
+    .resultado-titulo:has(+ section[hidden]) {
+        margin-inline: 0 78px;
+    }
+
+    .resultado-acciones {
+        gap: 6px;
+    }
+
+    .resultado-acciones .resultado-boton {
+        padding: 5px 4px;
+        font-size: .7rem;
+        letter-spacing: normal;
+    }
+}
+
+@media print {
+    .pagina-resultado { background: white; color: black; }
+    .resultado { width: 100%; }
+    .resultado-cabecera, .resultado-acciones, .resultado-informe,
+    .resultado-informe::backdrop, .resultado-nia, .resultado-ruta {
+        display: none !important;
+    }
+
+    .resultado-panel, .resultado-titulo, .resultado-metricas {
+        background: white;
+        color: black;
+        break-inside: avoid;
+    }
+
+    .resultado :is(h2, p, dd, strong, .perfil-trofeo) { color: black; }
+    .resultado-habilidades .resultado-nivel {
+        position: static;
+        width: auto;
+        height: auto;
+        clip-path: none;
+        white-space: normal;
+    }
+}

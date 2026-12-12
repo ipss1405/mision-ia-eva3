@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Misión IA EVA 3 · Punto 9 · Historial docente de auditoría</title>
+<style>
+body { margin: 2rem auto; padding: 0 1rem; max-width: 66rem; color: #18212f; background: #f8fafc; font: 1rem/1.55 system-ui, sans-serif; }
+h1, h2 { line-height: 1.2; } section { margin-block: 2rem; }
+pre { overflow: auto; padding: 1rem; background: #142033; color: #f3f6fa; border-radius: .4rem; }
+summary { cursor: pointer; font-weight: 650; padding-block: .4rem; }
+table { width: 100%; border-collapse: collapse; background: white; }
+th, td { text-align: left; padding: .55rem; border-bottom: 1px solid #dce3ec; }
+</style></head><body><main><h1>Misión IA EVA 3 · Punto 9 · Historial docente de auditoría</h1>
+<section>
+<h2>Consulta docente de solo lectura</h2>
+<p>El menú docente permite abrir el historial. La tabla muestra fecha y hora de Santiago, responsable, banco, ID del recurso, operación y nombres de campos. Ofrece filtros por banco, operación, día local e ID. El estado vacío distingue entre un historial sin eventos y una consulta sin coincidencias.</p>
+<pre>GET /admin/auditoria → controlador y Pageable
+    → IHistorialAuditoriaService → filtros y autorización
+    → RegistroAuditoriaRepository → JOIN con el actor y proyección DTO
+    → Page&lt;EventoAuditoriaVista&gt; → vista Thymeleaf docente</pre>
+</section>
+<section>
+<h2>Paginación, orden y protección de datos</h2>
+<p>La consulta aplica los filtros en la base y ordena por fecha descendente e ID descendente. <code>Pageable</code> limita las filas leídas; los enlaces conservan los filtros. El día se convierte al intervalo entre dos medianoches consecutivas en <code>America/Santiago</code>, incluida la primera y excluida la segunda. La proyección selecciona solo el nombre del actor en la misma consulta, evitando N+1 y evitando cargar su hash o correo para esta vista.</p>
+<p>Spring Security restringe la ruta al rol docente. El servicio también verifica la cuenta persistida. No se exponen operaciones de edición o eliminación y las respuestas se sirven con <code>Cache-Control: no-store</code>.</p>
+</section>
+<section>
+<h2>Fragmentos de implementación</h2>
+<details><summary>HistorialAuditoriaController.java</summary><pre><code>package cl.ipss.misionia.controller;
+
+import java.time.LocalDate;
+
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import cl.ipss.misionia.entity.RegistroAuditoria.Operacion;
+import cl.ipss.misionia.entity.RegistroAuditoria.TipoObjeto;
+import cl.ipss.misionia.service.IHistorialAuditoriaService;
+
+@Controller
+public class HistorialAuditoriaController {
+    private final IHistorialAuditoriaService historial;
+
+    public HistorialAuditoriaController(IHistorialAuditoriaService historial) {
+        this.historial = historial;
+    }
+
+    @GetMapping("/admin/auditoria")
+    public String consultar(@RequestParam(required = false) TipoObjeto tipo,
+            @RequestParam(required = false) Operacion operacion,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
+            @RequestParam(required = false) Long objetoId, @PageableDefault(size = 20) Pageable pagina,
+            HttpServletResponse respuesta, Model modelo) {
+        respuesta.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        modelo.addAttribute("eventos", historial.consultar(tipo, operacion, fecha, objetoId, pagina));
+        modelo.addAttribute("tipo", tipo);
+        modelo.addAttribute("operacion", operacion);
+        modelo.addAttribute("fecha", fecha);
+        modelo.addAttribute("objetoId", objetoId);
+        return "admin/auditoria";
+    }
+}</code></pre></details>
+<details><summary>IHistorialAuditoriaService.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.time.LocalDate;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
+import cl.ipss.misionia.dto.EventoAuditoriaVista;
+import cl.ipss.misionia.entity.RegistroAuditoria.Operacion;
+import cl.ipss.misionia.entity.RegistroAuditoria.TipoObjeto;
+
+public interface IHistorialAuditoriaService {
+    Page&lt;EventoAuditoriaVista&gt; consultar(TipoObjeto tipo, Operacion operacion, LocalDate fecha,
+            Long objetoId, Pageable pagina);
+}</code></pre></details>
+<details><summary>HistorialAuditoriaServiceImpl.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.time.LocalDate;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import cl.ipss.misionia.dto.EventoAuditoriaVista;
+import cl.ipss.misionia.entity.RegistroAuditoria.Operacion;
+import cl.ipss.misionia.entity.RegistroAuditoria.TipoObjeto;
+import cl.ipss.misionia.repository.RegistroAuditoriaRepository;
+
+@Service
+public class HistorialAuditoriaServiceImpl implements IHistorialAuditoriaService {
+    private final RegistroAuditoriaRepository registros;
+    private final AuditorDocente auditor;
+
+    public HistorialAuditoriaServiceImpl(RegistroAuditoriaRepository registros, AuditorDocente auditor) {
+        this.registros = registros;
+        this.auditor = auditor;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page&lt;EventoAuditoriaVista&gt; consultar(TipoObjeto tipo, Operacion operacion, LocalDate fecha,
+            Long objetoId, Pageable pagina) {
+        auditor.exigirDocente();
+        var desde = fecha == null ? null : fecha.atStartOfDay(EventoAuditoriaVista.ZONA).toInstant();
+        var hasta = fecha == null ? null : fecha.plusDays(1).atStartOfDay(EventoAuditoriaVista.ZONA).toInstant();
+        var paginacion = pagina.isUnpaged() ? PageRequest.of(0, 20)
+                : PageRequest.of(pagina.getPageNumber(), Math.min(pagina.getPageSize(), 100));
+        return registros.buscarHistorial(tipo, operacion, objetoId, desde, hasta, paginacion);
+    }
+}</code></pre></details>
+<details><summary>RegistroAuditoriaRepository.java</summary><pre><code>package cl.ipss.misionia.repository;
+
+import java.time.Instant;
+import java.util.List;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+
+import cl.ipss.misionia.dto.EventoAuditoriaVista;
+import cl.ipss.misionia.entity.RegistroAuditoria;
+import cl.ipss.misionia.entity.RegistroAuditoria.Operacion;
+import cl.ipss.misionia.entity.RegistroAuditoria.TipoObjeto;
+
+public interface RegistroAuditoriaRepository extends Repository&lt;RegistroAuditoria, Long&gt; {
+    RegistroAuditoria save(RegistroAuditoria registro);
+
+    List&lt;RegistroAuditoria&gt; findByTipoObjetoAndObjetoIdOrderByFechaEventoDescIdDesc(TipoObjeto tipoObjeto,
+            Long objetoId);
+
+    @Query("""
+            select new cl.ipss.misionia.dto.EventoAuditoriaVista(a.fechaEvento, actor.nombre,
+                a.tipoObjeto, a.objetoId, a.operacion, a.camposModificados)
+            from RegistroAuditoria a join a.actor actor
+            where (:tipo is null or a.tipoObjeto = :tipo)
+              and (:operacion is null or a.operacion = :operacion)
+              and (:objetoId is null or a.objetoId = :objetoId)
+              and (:desde is null or a.fechaEvento &gt;= :desde)
+              and (:hasta is null or a.fechaEvento &lt; :hasta)
+            order by a.fechaEvento desc, a.id desc
+            """)
+    Page&lt;EventoAuditoriaVista&gt; buscarHistorial(@Param("tipo") TipoObjeto tipo,
+            @Param("operacion") Operacion operacion, @Param("objetoId") Long objetoId,
+            @Param("desde") Instant desde, @Param("hasta") Instant hasta, Pageable pageable);
+}</code></pre></details>
+<details><summary>EventoAuditoriaVista.java</summary><pre><code>package cl.ipss.misionia.dto;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+
+import cl.ipss.misionia.entity.RegistroAuditoria.Operacion;
+import cl.ipss.misionia.entity.RegistroAuditoria.TipoObjeto;
+
+public record EventoAuditoriaVista(Instant fechaEvento, String responsable, TipoObjeto tipoObjeto,
+        Long objetoId, Operacion operacion, String camposModificados) {
+    public static final ZoneId ZONA = ZoneId.of("America/Santiago");
+    private static final DateTimeFormatter FORMATO = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss").withZone(ZONA);
+
+    public String fechaLocal() { return FORMATO.format(fechaEvento); }
+
+    public String banco() {
+        return switch (tipoObjeto) {
+            case DESAFIO -&gt; "Diagnóstico";
+            case ACTIVIDAD_FORTALECIMIENTO -&gt; "Fortalecimiento";
+        };
+    }
+
+    public String accion() {
+        return switch (operacion) {
+            case ALTA -&gt; "Alta";
+            case EDICION -&gt; "Edición";
+            case ACTIVACION -&gt; "Reactivación";
+            case DESACTIVACION -&gt; "Desactivación";
+        };
+    }
+}</code></pre></details>
+<details><summary>Vista Thymeleaf</summary><pre><code>&lt;!doctype html&gt;
+&lt;html lang="es" xmlns:th="http://www.thymeleaf.org"&gt;
+&lt;head&gt;
+    &lt;meta charset="utf-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+    &lt;title&gt;Historial de auditoría | Misión IA&lt;/title&gt;
+    &lt;link rel="stylesheet" href="/css/app.css"&gt;
+    &lt;link rel="stylesheet" href="/css/docente-eva3.css"&gt;
+&lt;/head&gt;
+&lt;body class="pagina-docente"&gt;
+&lt;aside th:replace="~{admin/menu :: menu('auditoria')}"&gt;&lt;/aside&gt;
+&lt;main class="admin-layout"&gt;
+    &lt;header class="admin-cabecera"&gt;&lt;h1&gt;Historial de auditoría&lt;/h1&gt;&lt;/header&gt;
+    &lt;section class="admin-panel"&gt;
+        &lt;form class="docente-filtros" method="get" th:action="@{/admin/auditoria}"&gt;
+            &lt;label&gt;Banco
+                &lt;select name="tipo"&gt;
+                    &lt;option value=""&gt;Todos&lt;/option&gt;
+                    &lt;option value="DESAFIO" th:selected="${tipo?.name() == 'DESAFIO'}"&gt;Diagnóstico&lt;/option&gt;
+                    &lt;option value="ACTIVIDAD_FORTALECIMIENTO"
+                            th:selected="${tipo?.name() == 'ACTIVIDAD_FORTALECIMIENTO'}"&gt;Fortalecimiento&lt;/option&gt;
+                &lt;/select&gt;
+            &lt;/label&gt;
+            &lt;label&gt;Operación
+                &lt;select name="operacion"&gt;
+                    &lt;option value=""&gt;Todas&lt;/option&gt;
+                    &lt;option value="ALTA" th:selected="${operacion?.name() == 'ALTA'}"&gt;Alta&lt;/option&gt;
+                    &lt;option value="EDICION" th:selected="${operacion?.name() == 'EDICION'}"&gt;Edición&lt;/option&gt;
+                    &lt;option value="ACTIVACION" th:selected="${operacion?.name() == 'ACTIVACION'}"&gt;Reactivación&lt;/option&gt;
+                    &lt;option value="DESACTIVACION" th:selected="${operacion?.name() == 'DESACTIVACION'}"&gt;Desactivación&lt;/option&gt;
+                &lt;/select&gt;
+            &lt;/label&gt;
+            &lt;label&gt;Fecha &lt;input type="date" name="fecha" th:value="${fecha}"&gt;&lt;/label&gt;
+            &lt;label&gt;ID del recurso &lt;input type="number" name="objetoId" min="1" th:value="${objetoId}"&gt;&lt;/label&gt;
+            &lt;button class="docente-boton docente-principal" type="submit"&gt;Filtrar&lt;/button&gt;
+            &lt;a class="docente-boton" th:href="@{/admin/auditoria}"&gt;Limpiar&lt;/a&gt;
+        &lt;/form&gt;
+        &lt;p class="docente-resumen" th:if="${eventos.empty}"
+           th:text="${tipo != null or operacion != null or fecha != null or objetoId != null or eventos.number &gt; 0}
+                    ? 'No hay eventos para esta consulta.' : 'Aún no hay eventos de auditoría.'"&gt;&lt;/p&gt;
+        &lt;div class="admin-tabla-contenedor" tabindex="0" role="region" aria-label="Eventos de auditoría"
+             th:unless="${eventos.empty}"&gt;
+            &lt;table class="admin-tabla"&gt;
+                &lt;thead&gt;
+                &lt;tr&gt;&lt;th&gt;Fecha y hora&lt;/th&gt;&lt;th&gt;Responsable&lt;/th&gt;&lt;th&gt;Banco&lt;/th&gt;&lt;th&gt;ID&lt;/th&gt;
+                    &lt;th&gt;Operación&lt;/th&gt;&lt;th&gt;Campos modificados&lt;/th&gt;&lt;/tr&gt;
+                &lt;/thead&gt;
+                &lt;tbody&gt;
+                &lt;tr th:each="evento : ${eventos.content}"&gt;
+                    &lt;td&gt;&lt;time th:attr="datetime=${evento.fechaEvento}" th:text="${evento.fechaLocal()}"&gt;&lt;/time&gt;&lt;/td&gt;
+                    &lt;td th:text="${evento.responsable}"&gt;&lt;/td&gt;
+                    &lt;td th:text="${evento.banco()}"&gt;&lt;/td&gt;
+                    &lt;td th:text="${evento.objetoId}"&gt;&lt;/td&gt;
+                    &lt;td th:text="${evento.accion()}"&gt;&lt;/td&gt;
+                    &lt;td th:text="${#strings.replace(evento.camposModificados, ',', ', ')}"&gt;&lt;/td&gt;
+                &lt;/tr&gt;
+                &lt;/tbody&gt;
+            &lt;/table&gt;
+        &lt;/div&gt;
+        &lt;nav class="docente-paginas" aria-label="Páginas del historial"
+             th:if="${eventos.hasPrevious() or eventos.hasNext()}"&gt;
+            &lt;a class="docente-boton" th:if="${eventos.hasPrevious()}"
+               th:href="@{/admin/auditoria(tipo=${tipo?.name()},operacion=${operacion?.name()},fecha=${fecha},
+                   objetoId=${objetoId},page=${eventos.number - 1},size=${eventos.size})}"&gt;Anterior&lt;/a&gt;
+            &lt;span class="docente-resumen" th:if="${eventos.number lt eventos.totalPages}"
+                  th:text="|Página ${eventos.number + 1} de ${eventos.totalPages}|"&gt;&lt;/span&gt;
+            &lt;a class="docente-boton" th:if="${eventos.hasNext()}"
+               th:href="@{/admin/auditoria(tipo=${tipo?.name()},operacion=${operacion?.name()},fecha=${fecha},
+                   objetoId=${objetoId},page=${eventos.number + 1},size=${eventos.size})}"&gt;Siguiente&lt;/a&gt;
+        &lt;/nav&gt;
+    &lt;/section&gt;
+&lt;/main&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre></details>
+</section>
+<section>
+<h2>Evidencias de esta etapa</h2>
+<p>La ejecución conjunta de 46 pruebas de esta etapa incluyó la verificación del acceso docente, estado vacío, filtros combinados, límites del día local, paginación estable y exclusión de datos privados del responsable.</p>
+<details><summary>Suite conjunta</summary><pre><code>[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.29 s -- in cl.ipss.misionia.MisionIaApplicationTests
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.278 s -- in cl.ipss.misionia.service.AuditoriaDocenteTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.349 s -- in cl.ipss.misionia.service.BancoFortalecimientoTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.113 s -- in cl.ipss.misionia.service.CampusServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.554 s -- in cl.ipss.misionia.service.DesafioDtoTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.928 s -- in cl.ipss.misionia.service.EvaluacionEstudianteTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.311 s -- in cl.ipss.misionia.service.FortalecimientoServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.852 s -- in cl.ipss.misionia.service.HistorialAuditoriaTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.905 s -- in cl.ipss.misionia.service.InterfacesServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.928 s -- in cl.ipss.misionia.service.RegistroAuditoriaTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.141 s -- in cl.ipss.misionia.service.SeguridadDiagnosticoTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.098 s -- in cl.ipss.misionia.service.ValidadoresPersonalizadosTest
+[INFO] Tests run: 46, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS</code></pre></details>
+<table><thead><tr><th scope="col">Aspecto indicado</th><th scope="col">Evidencia</th></tr></thead><tbody>
+<tr><td>Auditoría y trazabilidad</td><td>Consulta quién cambió cada recurso, cuándo, cómo y en qué campos.</td></tr>
+<tr><td>Organización</td><td>Controlador MVC, interfaz de servicio, repositorio existente y DTO de salida.</td></tr>
+<tr><td>Integridad y seguridad</td><td>Vista restringida y de solo lectura, con datos mínimos y orden reproducible.</td></tr>
+</tbody></table>
+</section></main></body></html>

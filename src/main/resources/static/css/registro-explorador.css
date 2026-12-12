@@ -1,0 +1,194 @@
+.registro-explorador .acceso-layout {
+    padding-block: 24px;
+}
+
+.registro-explorador .acceso-panel {
+    padding: 16px clamp(16px, 2vw, 22px);
+}
+
+.registro-explorador .control-usuario {
+    position: relative;
+    width: 32px;
+    height: 32px;
+    margin-bottom: 7px;
+    font-size: .95rem;
+}
+
+.registro-explorador .acceso-panel h1 {
+    font-size: clamp(1.25rem, 1.7vw, 1.45rem);
+    text-wrap: balance;
+}
+
+.registro-explorador .acceso-panel .acceso-lead {
+    margin: 5px 0 10px;
+}
+
+.registro-explorador .acceso-form {
+    gap: 2px;
+}
+
+.registro-explorador .acceso-form input {
+    margin-bottom: 1px;
+}
+
+.registro-explorador .acceso-form small {
+    font-size: .8rem;
+    line-height: 1.4;
+}
+
+.registro-explorador .acceso-form small.acceso-error {
+    padding: 4px 7px;
+    overflow-wrap: anywhere;
+}
+
+.registro-explorador .acceso-form small.acceso-error:empty {
+    display: none;
+}
+
+.registro-explorador .acceso-form .btn-primary {
+    margin-top: 5px;
+}
+
+.registro-explorador .acceso-panel .acceso-alternativa {
+    margin-top: 3px;
+}
+
+@media (min-width: 701px) {
+    .registro-explorador .acceso-form input,
+    .registro-explorador .acceso-clave button,
+    .registro-explorador .acceso-form .btn-primary {
+        min-height: 40px;
+    }
+
+    .registro-explorador .acceso-panel .acceso-secundario {
+        min-height: 36px;
+    }
+}
+
+
+body.acceso.control-acceso.registro-explorador {
+    background: linear-gradient(90deg, #06172018 34%, #06172018 51%, #0617209e 100%),
+        var(--petroleo) url("/img/eva3/centro-identificacion.webp") 32% center / cover no-repeat;
+}
+
+.registro-explorador .control-identidad {
+    inset-inline-start: 3%;
+    width: 51%;
+    inset-block-start: clamp(85px, 12vh, 124px);
+}
+
+.registro-explorador .registro-campo {
+    position: relative;
+    min-width: 0;
+}
+
+.registro-explorador .registro-icono {
+    position: absolute;
+    inset-inline-start: 10px;
+    inset-block-start: 50%;
+    width: 17px;
+    height: 17px;
+    translate: 0 -50%;
+    color: var(--menta-clara);
+    pointer-events: none;
+}
+
+.registro-explorador .control-usuario .registro-icono {
+    position: static;
+    translate: none;
+    width: 20px;
+    height: 20px;
+}
+
+.registro-explorador .registro-campo input {
+    margin: 0;
+    padding-inline-start: 35px;
+}
+
+.registro-explorador .registro-campo-clave input {
+    padding-inline-end: 50px;
+}
+
+.registro-explorador .registro-ojo {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: 44px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--menta-clara);
+    font-size: 0;
+    cursor: pointer;
+}
+
+.registro-explorador .registro-ojo::before {
+    content: "";
+    display: inline-block;
+    width: 19px;
+    height: 19px;
+    vertical-align: middle;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Cpath d='M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z'/%3E%3Ccircle cx='12' cy='12' r='2.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.registro-explorador .registro-ojo[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 21px;
+    height: 2px;
+    background: currentColor;
+    transform: translate(-50%, -50%) rotate(-42deg);
+}
+
+.registro-explorador .registro-ojo:hover {
+    background: #28d9b420;
+}
+
+.registro-explorador .acceso-panel .acceso-alternativa {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0 6px;
+    border-top: 1px solid #28d9b436;
+    color: var(--blanco);
+    font-size: .82rem;
+}
+
+.registro-explorador .acceso-panel .acceso-secundario {
+    margin-inline: 0;
+    padding-inline: 3px;
+}
+
+@media (701px <= width <= 1000px) {
+    body.acceso.control-acceso.registro-explorador {
+        background-position: center, 37% center;
+    }
+
+
+    .registro-explorador .control-identidad {
+        inset-inline-start: 1%;
+        width: 45%;
+    }
+}
+
+@media (max-width: 700px) {
+    body.acceso.control-acceso.registro-explorador {
+        background: linear-gradient(180deg, #06172052 14%, var(--petroleo) 88%) 0 0 / 100% 340px no-repeat,
+            var(--petroleo) url("/img/eva3/centro-identificacion.webp") 19% 38px / auto 302px no-repeat;
+    }
+
+    .registro-explorador .control-identidad {
+        inset-block-start: 69px;
+        inset-inline: 12px;
+        width: auto;
+    }
+
+    .registro-explorador .acceso-layout {
+        padding-top: clamp(128px, 18vh, 155px);
+    }
+}

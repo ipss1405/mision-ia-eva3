@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Vista previa de actividad | Misión IA</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="stylesheet" th:href="@{/css/admin-fortalecimiento.css}">
+    <link rel="stylesheet" th:href="@{/css/docente-eva3.css}">
+</head>
+<body class="pagina-docente">
+<aside th:replace="~{admin/menu :: menu('fortalecimiento')}"></aside>
+<main class="admin-layout admin-layout-formulario admin-actividades" aria-labelledby="tituloVistaActividad">
+    <header class="admin-cabecera">
+        <h1 id="tituloVistaActividad">Vista previa de la actividad</h1>
+        <nav class="admin-acciones" aria-label="Actividad">
+            <a class="docente-boton" th:href="@{/admin/fortalecimiento}">← Volver al banco</a>
+            <a class="docente-boton docente-principal" th:href="@{/admin/fortalecimiento/{id}/editar(id=${actividad.id})}">Editar</a>
+        </nav>
+    </header>
+    <div class="admin-estados banco-datos-previa">
+        <span class="admin-estado" th:text="${actividad.habilidad.etiqueta}"></span>
+        <span class="admin-estado" th:text="${actividad.nivel.etiqueta}"></span>
+        <span class="admin-estado" th:text="${actividad.activo} ? 'Activa' : 'Archivada'"></span>
+    </div>
+    <section th:fragment="vista(ejercicio)" id="vistaPrevia" class="admin-panel admin-formulario">
+        <h2>Así la ve el estudiante</h2>
+        <p class="banco-consigna" th:text="${ejercicio.consigna}"></p>
+        <p th:unless="${#strings.isEmpty(ejercicio.orientacion)}" th:text="${ejercicio.orientacion}"></p>
+        <ol class="banco-opciones-previa" type="A" th:if="${ejercicio.esAlternativa()}">
+            <li th:each="opcion : ${ejercicio.opciones}" th:text="${opcion}"></li>
+        </ol>
+        <div class="admin-campo" th:unless="${ejercicio.esAlternativa()}">
+            <label for="palabraPrevia">Palabra faltante</label>
+            <input id="palabraPrevia" type="text" disabled>
+        </div>
+        <details class="admin-seccion">
+            <summary>Clave docente y retroalimentación</summary>
+            <p>Respuestas aceptadas</p>
+            <ul>
+                <li th:each="aceptada : ${ejercicio.aceptadas}" th:text="${aceptada}"></li>
+            </ul>
+            <p th:text="${ejercicio.explicacion}"></p>
+        </details>
+    </section>
+</main>
+</body>
+</html>

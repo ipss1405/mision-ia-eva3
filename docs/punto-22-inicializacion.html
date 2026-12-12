@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Punto 22 · Inicialización de datos · Misión IA EVA 3</title>
+<style>
+body {font: 1rem/1.55 system-ui,sans-serif;max-width: 52rem;margin: 2rem auto;padding: 0 1rem;color:#0b2530}
+a {color:#145b65} nav {display:flex;flex-wrap:wrap;gap:1rem} code {overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<nav aria-label="Documentación técnica">
+<a href="puntos-13-19-bases-y-ambientes.html">Puntos 13 al 19</a>
+<a href="punto-20-mongodb.html">MongoDB</a>
+<a href="punto-21-biblioteca.html">Biblioteca</a>
+<a href="punto-22-inicializacion.html">Inicialización</a>
+</nav>
+<main>
+<h1>Punto 22 · Inicialización de datos</h1>
+<p>Se conservan el <a href="supabase-inicializacion-manual.sql">script SQL relacional</a> y la carga de diagnóstico, Fortalecimiento y primer docente. Activar Biblioteca no ejecuta ese aprovisionamiento.</p>
+<h2>Colección MongoDB</h2>
+<ol>
+<li>Con una cuenta de inicialización selecciona la base MongoDB del ambiente. En una sesión autorizada de <code>mongosh</code>, ejecuta <code>load("docs/mongodb-inicializacion.js")</code> desde la raíz de EVA 3. <a href="mongodb-inicializacion.js">Script de inicialización</a></li>
+<li>El script crea la colección cuando falta y actualiza su validador cuando ya existe. Verifica los tipos BSON, las cinco habilidades y la longitud de los campos. Crea el índice compuesto con nombre fijo para que repetir el procedimiento mantenga el mismo índice.</li>
+<li>La colección comienza vacía. La cuenta que usa Spring Boot solo necesita acceso a los documentos. Reserva la creación de colección, el validador y los índices a la cuenta de inicialización.</li>
+</ol>
+<h2>Validación local e inspección de Atlas</h2>
+<p>Se ejecutó el inicializador contra MongoDB Community 8.0.38 local en las bases sintéticas de desarrollo y pruebas. Una segunda ejecución sobre la base de pruebas conservó los dos índices, el validador Strict con acción Error y la colección vacía. MongoDB rechazó un documento inválido con código 121 sin guardar registros.</p>
+<p>Se sustituyó la llamada no disponible <code>assert.commandWorked</code> por una comprobación explícita del resultado del comando. Se conservaron el esquema, las opciones de validación y los índices.</p>
+<p>La configuración de Atlas fue confirmada manualmente desde Data Explorer. La ejecución reproducible del inicializador se hizo en MongoDB local. En Atlas, la sesión externa de misionia_prueba confirmó el acceso de lectura a la colección existente con código de salida 0. La sesión no ejecutó el inicializador ni modificó la colección. Los 53 casos H2 y los 19 casos PostgreSQL local permanecen como referencia del módulo relacional.</p>
+</main>
+</body>
+</html>

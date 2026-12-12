@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Punto 20 · MongoDB y ambientes · Misión IA EVA 3</title>
+<style>
+body {font: 1rem/1.55 system-ui,sans-serif;max-width: 52rem;margin: 2rem auto;padding: 0 1rem;color:#0b2530}
+a {color:#145b65} nav {display:flex;flex-wrap:wrap;gap:1rem} code {overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<nav aria-label="Documentación técnica">
+<a href="puntos-13-19-bases-y-ambientes.html">Puntos 13 al 19</a>
+<a href="punto-20-mongodb.html">MongoDB</a>
+<a href="punto-21-biblioteca.html">Biblioteca</a>
+<a href="punto-22-inicializacion.html">Inicialización</a>
+</nav>
+<main>
+<h1>Punto 20 · MongoDB y ambientes</h1>
+<p>Spring Data MongoDB almacena los apuntes personales. Spring Data JPA sigue administrando usuarios, evaluaciones, resultados y auditoría en PostgreSQL o H2. La configuración de MongoDB y su repositorio están separados de los repositorios JPA. La aplicación crea el cliente Mongo únicamente con el perfil <code>biblioteca</code>.</p>
+<h2>Configuración por ambiente</h2>
+<ul>
+<li>Desarrollo: activar <code>biblioteca</code> sobre el arranque relacional de desarrollo, con <code>MISIONIA_MONGO_DEV_URI</code> y la base <code>misionia_biblioteca_dev</code>.</li>
+<li>Pruebas: usar <code>biblioteca-test</code> con <code>biblioteca</code> cuando se levante Spring. La integración emplea <code>MISIONIA_MONGO_TEST_URI</code> y la base <code>misionia_biblioteca_test</code>.</li>
+<li>Producción: <code>prod,biblioteca</code>, con la base <code>misionia_biblioteca_prod</code> y la URI <code>MISIONIA_MONGO_PROD_URI</code>. Se requiere una conexión SRV autenticada con TLS y verificación del nombre del servidor.</li>
+</ul>
+<h2>Conexión y aprovisionamiento de Atlas</h2>
+<ol>
+<li>Crear el proyecto y el clúster. Añadir solo la IP de salida necesaria en la lista de acceso. <a href="https://www.mongodb.com/docs/atlas/security/ip-access-list/">Configuración de red</a></li>
+<li>Preparar la colección de producción con una cuenta de inicialización y seguir el <a href="punto-22-inicializacion.html">procedimiento del punto 22</a>. Crear una cuenta de aplicación con los permisos de lectura, inserción y actualización limitados a <code>misionia_biblioteca_prod.apuntes_estudiante</code>. Restringir la cuenta al clúster que corresponda.</li>
+<li>Obtener la URI desde Connect → Drivers. Indicar <code>/misionia_biblioteca_prod</code> como base, conservar los parámetros de Atlas y codificar los caracteres reservados de las credenciales. <a href="https://www.mongodb.com/docs/atlas/driver-connection/">Conexión mediante drivers</a></li>
+<li>En la raíz de EVA 3, iniciar <code>.\iniciar-prod.ps1 -Biblioteca</code> cuando 8081 esté libre. PowerShell pide de forma oculta la contraseña de PostgreSQL y la contraseña del usuario MongoDB de aplicación. El script construye la URI Atlas con TLS y la fuente de autenticación admin. Los secretos se entregan al proceso hijo y se filtran del registro.</li>
+</ol>
+<p>El arranque habitual sin el parámetro <code>-Biblioteca</code> conserva solo <code>prod</code>.</p>
+<h2>Evidencias por ambiente</h2>
+<p>El ensayo inicial del 5 de diciembre usó MongoDB local en 27028 y una aplicación de pruebas en 8083 con H2 en memoria. El arranque habitual con Biblioteca usa H2 permanente y MongoDB local autenticado en 27018. La base de pruebas de persistencia sigue separada. <a href="punto-31-biblioteca-local.html">Operación y ensayo de reinicio</a>.</p>
+
+<p>En Atlas se confirmaron manualmente la colección de producción vacía, el validador Strict con acción Error y dos índices READY. El 5 de diciembre de 2026, una prueba externa con mongosh y el usuario temporal misionia_prueba terminó con código 0. Confirmó autenticación en admin y lectura autorizada sobre misionia_biblioteca_prod.apuntes_estudiante. No se ejecutaron escrituras. El 6 de diciembre de 2026, la cuenta permanente misionia_app también se autenticó y obtuvo autorización de lectura en la misma colección, con código de salida 0. La prueba no realizó escrituras. La instancia local usa loopback y no comprueba TLS ni roles de Atlas.</p>
+<p>La comprobación histórica del arranque conjunto registró TLS <code>verify-full</code>, los privilegios <code>find</code>, <code>insert</code> y <code>update</code> en la colección autorizada y HTTP 200 en el login de 8081. La presentación conserva capturas históricas del acceso y de la persistencia. Un intento posterior registró SQLSTATE <code>28P01</code> para PostgreSQL. El acceso de nube queda por revalidar con credenciales vigentes.</p>
+</main>
+</body>
+</html>

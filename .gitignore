@@ -1,0 +1,31 @@
+HELP.md
+target/
+
+# Datos locales, respaldos y archivos históricos
+/data/
+/respaldos/
+/archivo/
+/respaldo-h2-antes-limpieza/
+*.mv.db
+*.trace.db
+*.lock.db
+*.dpapi
+*.log
+
+# Claves y herramientas locales
+*.key
+*.pem
+*.pfx
+*.p12
+*.jks
+/config/*.crt
+node_modules/
+
+.mvn/wrapper/maven-wrapper.jar
+
+# Configuración privada de ambientes
+.env
+.env.*
+!.env.example
+/config/application-local.*
+/config/application-prod.*

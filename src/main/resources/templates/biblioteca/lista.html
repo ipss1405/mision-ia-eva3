@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Biblioteca digital · Misión IA</title>
+  <link rel="stylesheet" th:href="@{/css/biblioteca-eva3.css}">
+</head>
+<body>
+<main>
+  <header class="biblioteca-cabecera">
+    <p>Misión IA · Protocolo Despertar</p>
+    <a class="boton secundario" th:href="@{/ruta(vista='campus')}">Volver al campus</a>
+  </header>
+  <section>
+    <div class="biblioteca-cabecera">
+      <h1>Biblioteca digital</h1>
+      <a class="boton" th:href="@{/biblioteca/nuevo}">Nuevo apunte</a>
+    </div>
+    <p th:if="${mensaje}" role="status" th:text="${mensaje}"></p>
+    <form class="biblioteca-filtros" method="get" th:action="@{/biblioteca}">
+      <label>Buscar por título
+        <input type="search" name="q" maxlength="120" th:value="${q}">
+      </label>
+      <label>Habilidad
+        <select name="categoria">
+          <option value="">Todas</option>
+          <option th:each="habilidad : ${habilidades}" th:value="${habilidad.name()}"
+                  th:selected="${habilidad == categoria}" th:text="${habilidad.etiqueta}"></option>
+        </select>
+      </label>
+      <label>Estado
+        <select name="archivado">
+          <option value="false" th:selected="${!archivado}">Activos</option>
+          <option value="true" th:selected="${archivado}">Archivados</option>
+        </select>
+      </label>
+      <button class="boton secundario" type="submit">Filtrar</button>
+    </form>
+    <p th:if="${apuntes.empty}">No hay apuntes que coincidan con esta vista.</p>
+    <ul class="biblioteca-apuntes" th:unless="${apuntes.empty}">
+      <li th:each="apunte : ${apuntes.content}">
+        <a th:href="@{/biblioteca/{id}(id=${apunte.id})}" th:text="${apunte.titulo}"></a>
+        <span th:text="${apunte.categoria.etiqueta}"></span>
+      </li>
+    </ul>
+    <nav class="biblioteca-cabecera" aria-label="Paginación" th:if="${apuntes.totalPages > 0 or apuntes.number > 0}">
+      <a class="boton secundario" th:if="${apuntes.number > 0}"
+         th:href="@{/biblioteca(q=${q},categoria=${categoria},archivado=${archivado},pagina=${apuntes.number - 1})}">Anterior</a>
+      <a class="boton secundario" th:if="${apuntes.hasNext()}"
+         th:href="@{/biblioteca(q=${q},categoria=${categoria},archivado=${archivado},pagina=${apuntes.number + 1})}">Siguiente</a>
+    </nav>
+  </section>
+</main>
+</body>
+</html>

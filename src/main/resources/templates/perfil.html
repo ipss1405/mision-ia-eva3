@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Perfil inicial | Misión IA</title>
+    <link rel="preload" as="image" href="/img/eva3/sala-analisis-movil.webp" media="(width <= 1059px)" fetchpriority="high">
+    <link rel="preload" as="image" href="/img/eva3/sala-analisis.webp" media="(width > 1059px)" fetchpriority="high">
+    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="/css/resultado-eva3.css">
+    <script src="/js/nia-voz.js" defer></script>
+    <script src="/js/perfil-datos.js" defer></script>
+    <script src="/js/perfil.js" defer></script>
+</head>
+<body class="pagina-resultado" th:with="coleccion=${param.vista != null and param.vista[0] == 'guardianes'}, logros=${param.vista != null and param.vista[0] == 'logros'}">
+    <main class="resultado">
+        <header class="resultado-cabecera" th:classappend="${coleccion or logros} ? 'resultado-cabecera-secundaria' : ''">
+            <span class="resultado-marca" th:if="${coleccion or logros}">Misión IA · Protocolo Despertar</span>
+            <nav aria-label="Navegación">
+                <a class="enlace-inicio" href="/">Inicio</a>
+                <div th:replace="~{sesion :: cierre(true)}"></div>
+            </nav>
+        </header>
+        <div class="resultado-titulo">
+            <h1 th:text="${coleccion} ? 'Mis guardianes' : (${logros} ? 'Mis logros' : 'Tu perfil inicial')">Tu perfil inicial</h1>
+            <p id="perfilSubtitulo" hidden>Resumen de tu diagnóstico completado</p>
+        </div>
+
+        <section class="resultado-panel" id="perfilSinResultados">
+            <h2>Aún no tenemos resultados para mostrar.</h2>
+            <p>Completa el diagnóstico para ver tus indicadores y recompensas.</p>
+            <a class="btn-primary" href="/diagnostico">Realizar diagnóstico</a>
+            <a class="btn-primary" href="/ruta?vista=campus">Volver al campus</a>
+        </section>
+
+        <section class="resultado-panel resultado-coleccion" th:if="${coleccion}" id="perfilColeccion"
+                 aria-label="Colección de guardianes" hidden>
+            <p>Elige un guardián para consultar su recompensa.</p>
+            <ul class="perfil-guardianes" id="perfilGuardianes"></ul>
+            <p class="perfil-guardian-detalle" id="perfilGuardianDetalle" role="status"></p>
+            <a class="btn-primary" href="/ruta?vista=campus">Volver al campus</a>
+        </section>
+
+        <section class="resultado-panel" id="perfilLogros" th:if="${logros}" hidden aria-labelledby="tituloMarcadorPerfil">
+            <h2 id="tituloMarcadorPerfil">Logros e insignias</h2>
+            <div class="perfil-trofeo" id="perfilTrofeo" hidden>
+                <span aria-hidden="true">🏅</span>
+                <span id="perfilTrofeoNombre"></span>
+                <strong id="perfilTrofeoPorcentaje"></strong>
+            </div>
+            <a class="btn-primary" href="/ruta?vista=campus">Volver al campus</a>
+        </section>
+
+        <div id="perfilResultados" th:unless="${coleccion or logros}" hidden>
+            <div class="resultado-columnas">
+                <div class="resultado-panel resultado-columna" id="perfilResumen">
+                    <section class="resultado-general" aria-labelledby="tituloResultadoGeneral">
+                        <h2 id="tituloResultadoGeneral">Resultado general</h2>
+                        <dl class="resultado-metricas">
+                            <div><dt>Respuestas correctas</dt><dd id="perfilAciertos"></dd></div>
+                            <div><dt>Puntos de juego</dt><dd id="perfilPuntaje"></dd></div>
+                            <div><dt>Mejor racha</dt><dd id="perfilRacha"></dd></div>
+                        </dl>
+                    </section>
+                    <section aria-labelledby="tituloHabilidades">
+                        <h2 id="tituloHabilidades">Perfil de habilidades</h2>
+                        <ul class="resultado-habilidades" id="perfilHabilidades"></ul>
+                    </section>
+                </div>
+                <aside class="resultado-nia" aria-label="Recomendaciones de NIA">
+                    <img src="/img/eva3/nia-optimizada.webp" alt="NIA, asistente virtual de Misión IA" width="150" height="194">
+                    <button id="perfilEscucharNia" type="button" aria-label="Escuchar a NIA" hidden>
+                        <span aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3zm13 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg>
+                        </span>
+                    </button>
+                    <div class="resultado-solo-lector">
+                        <p id="perfilFortaleza"></p>
+                        <p id="perfilPrioridad"></p>
+                    </div>
+                </aside>
+            </div>
+
+            <nav class="resultado-acciones" aria-label="Acciones del resultado">
+                <button class="resultado-boton" id="perfilVerInforme" type="button">Ver informe PDF</button>
+                <a class="resultado-boton" href="/diagnostico?revisar=1">Revisar respuestas</a>
+                <a class="resultado-boton" href="/ruta?vista=campus">Volver al campus</a>
+            </nav>
+            <p class="resultado-ruta"><a class="resultado-boton resultado-boton-secundario" id="perfilVerRuta" href="/ruta">Ver mi ruta personalizada</a></p>
+        </div>
+
+        <dialog class="resultado-panel resultado-informe" id="perfilInforme" th:unless="${coleccion or logros}"
+                aria-labelledby="tituloInforme">
+            <h2 id="tituloInforme">Vista previa del informe</h2>
+            <div id="perfilInformeContenido"></div>
+            <form method="dialog">
+                <button class="btn-primary" id="perfilImprimir" type="button">Imprimir / Guardar PDF</button>
+                <button class="btn-primary" autofocus>Cerrar</button>
+            </form>
+        </dialog>
+    </main>
+</body>
+</html>

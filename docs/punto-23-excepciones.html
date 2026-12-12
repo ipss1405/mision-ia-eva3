@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manejo global de excepciones · Misión IA EVA 3</title>
+<style>
+html { color-scheme: dark; }
+body { margin: 2rem auto; width: min(62rem, calc(100% - 2rem)); background: #0b2530; color: #edf7f5; font: 1rem/1.6 system-ui, sans-serif; }
+h1, h2, a { color: #9fffea; }
+code { overflow-wrap: anywhere; color: #ffbf69; }
+</style>
+</head>
+<body>
+<main>
+<h1>Punto 23 · Manejo global de excepciones</h1>
+<p>El componente <code>ManejoGlobalExcepciones</code> usa <code>@ControllerAdvice</code> y centraliza el tratamiento de <code>NoSuchElementException</code> en Actividades de Fortalecimiento y Seguimiento Docente. Ambos controladores conservan el contrato HTTP 404 con cuerpo vacío.</p>
+<p>Los manejadores específicos de Diagnóstico, Biblioteca, Fortalecimiento y Banco de diagnóstico conservan sus respuestas. Las excepciones inesperadas siguen el despacho de errores de Spring Boot. La vista 500 publica un mensaje genérico. El detalle queda disponible para el diagnóstico del servidor.</p>
+<h2>Verificación aislada</h2>
+<p>Las pruebas en H2 aislada cubrieron roles, CSRF, el 401 de la API anónima y los contratos de Diagnóstico y Biblioteca. La incidencia histórica de DNS en una prueba MongoDB se corrigió sin quitar sus validaciones. Consulta el <a href="punto-25-pruebas-automatizadas.html">punto 25</a> para la ejecución consolidada posterior.</p>
+<p><a href="punto-24-paginas-error.html">Punto 24 · Páginas de error</a></p>
+</main>
+</body>
+</html>

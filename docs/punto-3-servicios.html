@@ -1,0 +1,2582 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Misión IA EVA 3 · Punto 3 · Interfaces de servicios</title>
+<style>
+body { margin: 2rem auto; padding: 0 1rem; max-width: 66rem; color: #18212f; background: #f8fafc; font: 1rem/1.55 system-ui, sans-serif; }
+h1, h2, h3 { line-height: 1.2; }
+section { margin-block: 2rem; }
+pre { overflow: auto; padding: 1rem; background: #142033; color: #f3f6fa; border-radius: .4rem; }
+summary { cursor: pointer; font-weight: 650; padding-block: .4rem; }
+table { width: 100%; border-collapse: collapse; background: white; }
+th, td { text-align: left; padding: .55rem; border-bottom: 1px solid #dce3ec; }
+</style>
+</head>
+<body><main>
+<h1>Misión IA EVA 3 · Punto 3 de 36</h1>
+<p>Interfaces e implementaciones de servicios</p>
+<section>
+<h2>Arquitectura</h2>
+<pre>Antes
+Controlador → Servicio concreto → Repositorio
+
+Después
+Controlador → Interfaz del servicio
+                      ↑ implementa
+               Bean ServiceImpl → Interfaces de otros servicios
+                                → Repositorios
+
+Ejemplo
+CampusController → ICampusService
+                          ↑ implementa
+                   CampusServiceImpl
+                    ├── IUsuarioService
+                    ├── IIntentoDiagnosticoService
+                    └── IFortalecimientoService</pre>
+<dl>
+<dt><code>interface</code></dt><dd>Declara las operaciones disponibles para quienes consumen el servicio.</dd>
+<dt><code>implements</code></dt><dd>Vincula una clase concreta al contrato que se compromete a cumplir.</dd>
+<dt><code>@Override</code></dt><dd>Permite al compilador verificar que el método de la clase coincide con el contrato.</dd>
+<dt><code>@Service</code></dt><dd>Registra la implementación como bean de Spring. Las anotaciones transaccionales permanecen en la implementación.</dd>
+</dl>
+<p>Spring inyecta los contratos de servicio por constructor. Los servicios coordinan persistencia y transacciones. En la interfaz web, los controladores se ocupan del flujo HTTP y delegan las reglas de negocio.</p>
+<details><summary>Constructor anterior de CampusController</summary><pre><code>    private final CampusService campusService;
+
+    public CampusController(CampusService campusService) {
+        this.campusService = campusService;
+    }</code></pre></details><details><summary>Constructor actual de CampusController</summary><pre><code>    private final ICampusService campusService;
+
+    public CampusController(ICampusService campusService) {
+        this.campusService = campusService;
+    }</code></pre></details>
+</section>
+<section>
+<h2>Servicios e implementaciones</h2>
+<table><thead><tr><th scope="col">Interfaz</th><th scope="col">Implementación</th></tr></thead><tbody>
+<tr><td><code>ICampusService</code></td><td><code>CampusServiceImpl</code></td></tr>
+<tr><td><code>IDesafioService</code></td><td><code>DesafioServiceImpl</code></td></tr>
+<tr><td><code>IIntentoDiagnosticoService</code></td><td><code>IntentoDiagnosticoServiceImpl</code></td></tr>
+<tr><td><code>IBancoFortalecimiento</code></td><td><code>BancoFortalecimientoImpl</code></td></tr>
+<tr><td><code>IFortalecimientoService</code></td><td><code>FortalecimientoServiceImpl</code></td></tr>
+<tr><td><code>ISeguimientoDocenteService</code></td><td><code>SeguimientoDocenteServiceImpl</code></td></tr>
+<tr><td><code>IUsuarioService</code></td><td><code>UsuarioServiceImpl</code></td></tr>
+</tbody></table>
+<p><code>UsuarioServiceImpl</code> es el único bean que implementa <code>UserDetailsService</code> y también implementa <code>IUsuarioService</code>. Spring Security conserva la carga de usuarios por correo, BCrypt y los roles. El campus, el registro y la preparación del docente consumen el contrato de negocio.</p>
+<p>Los records compartidos de las firmas permanecen junto a sus contratos. Se conservan sus campos, la validación y la exclusión de la captura de desafíos del JSON de resultados. El bloque de validación de claves se comparte mediante la clase concreta <code>PoliticaClave</code>.</p>
+</section>
+<section><h2>Archivo de implementación</h2>
+<section><h3>CampusService</h3><details><summary>Antes · CampusService.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class CampusService {
+    private final UsuarioService usuarios;
+    private final IntentoDiagnosticoService diagnosticos;
+    private final FortalecimientoService fortalecimiento;
+
+    public CampusService(UsuarioService usuarios, IntentoDiagnosticoService diagnosticos,
+            FortalecimientoService fortalecimiento) {
+        this.usuarios = usuarios;
+        this.diagnosticos = diagnosticos;
+        this.fortalecimiento = fortalecimiento;
+    }
+
+    @Transactional(readOnly = true)
+    public ResumenCampus consultar(String correo) {
+        var diagnostico = diagnosticos.buscarUltimoCompletadoId(correo);
+        var pendiente = diagnosticos.buscarPendienteId(correo);
+        var nombre = usuarios.buscarNombrePorCorreo(correo).orElse("Explorador");
+        var progreso = diagnostico.map(id -&gt; fortalecimiento.consultarProgreso(id, correo))
+                .orElse(new FortalecimientoService.Progreso(false, false));
+        return new ResumenCampus(nombre, diagnostico.orElse(null), pendiente.orElse(null),
+                progreso.realizada(), progreso.completada());
+    }
+}</code></pre></details><details><summary>Contrato · ICampusService.java</summary><pre><code>package cl.ipss.misionia.service;
+
+public interface ICampusService {
+    ResumenCampus consultar(String correo);
+}</code></pre></details><details><summary>Implementación · CampusServiceImpl.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class CampusServiceImpl implements ICampusService {
+    private final IUsuarioService usuarios;
+    private final IIntentoDiagnosticoService diagnosticos;
+    private final IFortalecimientoService fortalecimiento;
+
+    public CampusServiceImpl(IUsuarioService usuarios, IIntentoDiagnosticoService diagnosticos,
+            IFortalecimientoService fortalecimiento) {
+        this.usuarios = usuarios;
+        this.diagnosticos = diagnosticos;
+        this.fortalecimiento = fortalecimiento;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResumenCampus consultar(String correo) {
+        var diagnostico = diagnosticos.buscarUltimoCompletadoId(correo);
+        var pendiente = diagnosticos.buscarPendienteId(correo);
+        var nombre = usuarios.buscarNombrePorCorreo(correo).orElse("Explorador");
+        var progreso = diagnostico.map(id -&gt; fortalecimiento.consultarProgreso(id, correo))
+                .orElse(new IFortalecimientoService.Progreso(false, false));
+        return new ResumenCampus(nombre, diagnostico.orElse(null), pendiente.orElse(null),
+                progreso.realizada(), progreso.completada());
+    }
+}</code></pre></details></section>
+<section><h3>DesafioService</h3><details><summary>Antes · DesafioService.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.sql.SQLException;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Optional;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import cl.ipss.misionia.entity.Desafio;
+import cl.ipss.misionia.repository.DesafioRepository;
+
+@Service
+@Transactional(readOnly = true)
+public class DesafioService {
+
+    private final DesafioRepository repository;
+
+    public DesafioService(DesafioRepository repository) {
+        this.repository = repository;
+    }
+
+    public List&lt;Desafio&gt; listarTodos() {
+        return repository.findAllByOrderByIdAsc();
+    }
+
+    public List&lt;Desafio&gt; listarActivos() {
+        return repository.findAllByActivoTrueOrderByIdAsc();
+    }
+
+    public List&lt;Desafio&gt; listarDiagnostico() {
+        return repository.findAllByActivoTrueAndPublicadoDiagnosticoTrueOrderByOrdenDiagnosticoAsc();
+    }
+
+    public Desafio obtener(Long id) {
+        return exigirDesafio(id, repository.findById(id));
+    }
+
+    @Transactional
+    public void crear(Desafio datos) {
+        datos.setActivo(true);
+        aplicarPublicacion(datos, datos);
+        guardar(datos);
+    }
+
+    @Transactional
+    public void actualizar(Long id, Desafio datos) {
+        Desafio desafio = exigirDesafio(id, repository.findOneById(id));
+        aplicarPublicacion(desafio, datos);
+        desafio.setTitulo(datos.getTitulo());
+        desafio.setEnunciado(datos.getEnunciado());
+        desafio.setOpcionA(datos.getOpcionA());
+        desafio.setOpcionB(datos.getOpcionB());
+        desafio.setOpcionC(datos.getOpcionC());
+        desafio.setOpcionD(datos.getOpcionD());
+        desafio.setRespuestaCorrecta(datos.getRespuestaCorrecta());
+        desafio.setHabilidadPrincipal(datos.getHabilidadPrincipal());
+        desafio.setHabilidadSecundaria(datos.getHabilidadSecundaria());
+        desafio.setPuntajeJuego(datos.getPuntajeJuego());
+        desafio.setFeedbackCorrecto(datos.getFeedbackCorrecto());
+        desafio.setFeedbackIncorrecto(datos.getFeedbackIncorrecto());
+        guardar(desafio);
+    }
+
+    @Transactional
+    public void cambiarEstado(Long id, boolean activo) {
+        Desafio desafio = exigirDesafio(id, repository.findOneById(id));
+        desafio.setActivo(activo);
+    }
+
+    private void aplicarPublicacion(Desafio desafio, Desafio datos) {
+        boolean publicar = datos.isPublicadoDiagnostico();
+        Integer orden = datos.getOrdenDiagnostico();
+        if (publicar) {
+            if (orden == null || orden &lt; 1) {
+                throw new PublicacionInvalidaException("ordenDiagnostico", "Asigna una posición positiva para publicar.");
+            }
+            if (repository.findByOrdenDiagnostico(orden).stream().anyMatch(otro -&gt; !Objects.equals(otro.getId(), desafio.getId()))) {
+                throw ordenOcupado();
+            }
+            if (!Integer.valueOf(350).equals(datos.getPuntajeJuego())) {
+                throw new PublicacionInvalidaException("puntajeJuego", "Cada desafío publicado otorga 350 puntos.");
+            }
+            if (orden == 5 &amp;&amp; (sinTexto(datos.getOpcionC()) || sinTexto(datos.getOpcionD()))) {
+                throw new PublicacionInvalidaException("ordenDiagnostico", "La misión 5 requiere cuatro fragmentos.");
+            }
+            if (orden == 6 &amp;&amp; (!contieneBloque(datos.getEnunciado(), "Texto original:") ||
+                    !contieneBloque(datos.getEnunciado(), "Resumen de IA:"))) {
+                throw new PublicacionInvalidaException("enunciado",
+                        "La misión 6 debe incluir los párrafos «Texto original:» y «Resumen de IA:», ambos con texto.");
+            }
+        }
+        desafio.setPublicadoDiagnostico(publicar);
+        desafio.setOrdenDiagnostico(publicar ? orden : null);
+        desafio.setMensajeNia(datos.getMensajeNia());
+    }
+
+    private boolean contieneBloque(String enunciado, String prefijo) {
+        for (String parrafo : enunciado.strip().split("\\R(?:[ \\t]*\\R)+")) {
+            String texto = parrafo.strip();
+            if (texto.startsWith(prefijo) &amp;&amp; !texto.substring(prefijo.length()).isBlank()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean sinTexto(String texto) {
+        return texto == null || texto.isBlank();
+    }
+
+    private void guardar(Desafio desafio) {
+        try {
+            repository.saveAndFlush(desafio);
+        } catch (DataIntegrityViolationException ex) {
+            if (ex.getMostSpecificCause() instanceof SQLException sql &amp;&amp; "23505".equals(sql.getSQLState())) {
+                throw ordenOcupado();
+            }
+            throw ex;
+        }
+    }
+
+    private PublicacionInvalidaException ordenOcupado() {
+        return new PublicacionInvalidaException("ordenDiagnostico", "Ya hay un desafío publicado en esa posición.");
+    }
+
+    private Desafio exigirDesafio(Long id, Optional&lt;Desafio&gt; resultado) {
+        return resultado.orElseThrow(() -&gt; new NoSuchElementException("No se encontró el desafío #" + id + "."));
+    }
+}</code></pre></details><details><summary>Contrato · IDesafioService.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.util.List;
+import cl.ipss.misionia.entity.Desafio;
+
+public interface IDesafioService {
+    List&lt;Desafio&gt; listarTodos();
+
+    List&lt;Desafio&gt; listarActivos();
+
+    List&lt;Desafio&gt; listarDiagnostico();
+
+    Desafio obtener(Long id);
+
+    void crear(Desafio datos);
+
+    void actualizar(Long id, Desafio datos);
+
+    void cambiarEstado(Long id, boolean activo);
+}</code></pre></details><details><summary>Implementación · DesafioServiceImpl.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.sql.SQLException;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Optional;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import cl.ipss.misionia.entity.Desafio;
+import cl.ipss.misionia.repository.DesafioRepository;
+
+@Service
+@Transactional(readOnly = true)
+public class DesafioServiceImpl implements IDesafioService {
+
+    private final DesafioRepository repository;
+
+    public DesafioServiceImpl(DesafioRepository repository) {
+        this.repository = repository;
+    }
+
+    @Override
+    public List&lt;Desafio&gt; listarTodos() {
+        return repository.findAllByOrderByIdAsc();
+    }
+
+    @Override
+    public List&lt;Desafio&gt; listarActivos() {
+        return repository.findAllByActivoTrueOrderByIdAsc();
+    }
+
+    @Override
+    public List&lt;Desafio&gt; listarDiagnostico() {
+        return repository.findAllByActivoTrueAndPublicadoDiagnosticoTrueOrderByOrdenDiagnosticoAsc();
+    }
+
+    @Override
+    public Desafio obtener(Long id) {
+        return exigirDesafio(id, repository.findById(id));
+    }
+
+    @Override
+    @Transactional
+    public void crear(Desafio datos) {
+        datos.setActivo(true);
+        aplicarPublicacion(datos, datos);
+        guardar(datos);
+    }
+
+    @Override
+    @Transactional
+    public void actualizar(Long id, Desafio datos) {
+        Desafio desafio = exigirDesafio(id, repository.findOneById(id));
+        aplicarPublicacion(desafio, datos);
+        desafio.setTitulo(datos.getTitulo());
+        desafio.setEnunciado(datos.getEnunciado());
+        desafio.setOpcionA(datos.getOpcionA());
+        desafio.setOpcionB(datos.getOpcionB());
+        desafio.setOpcionC(datos.getOpcionC());
+        desafio.setOpcionD(datos.getOpcionD());
+        desafio.setRespuestaCorrecta(datos.getRespuestaCorrecta());
+        desafio.setHabilidadPrincipal(datos.getHabilidadPrincipal());
+        desafio.setHabilidadSecundaria(datos.getHabilidadSecundaria());
+        desafio.setPuntajeJuego(datos.getPuntajeJuego());
+        desafio.setFeedbackCorrecto(datos.getFeedbackCorrecto());
+        desafio.setFeedbackIncorrecto(datos.getFeedbackIncorrecto());
+        guardar(desafio);
+    }
+
+    @Override
+    @Transactional
+    public void cambiarEstado(Long id, boolean activo) {
+        Desafio desafio = exigirDesafio(id, repository.findOneById(id));
+        desafio.setActivo(activo);
+    }
+
+    private void aplicarPublicacion(Desafio desafio, Desafio datos) {
+        boolean publicar = datos.isPublicadoDiagnostico();
+        Integer orden = datos.getOrdenDiagnostico();
+        if (publicar) {
+            if (orden == null || orden &lt; 1) {
+                throw new PublicacionInvalidaException("ordenDiagnostico", "Asigna una posición positiva para publicar.");
+            }
+            if (repository.findByOrdenDiagnostico(orden).stream().anyMatch(otro -&gt; !Objects.equals(otro.getId(), desafio.getId()))) {
+                throw ordenOcupado();
+            }
+            if (!Integer.valueOf(350).equals(datos.getPuntajeJuego())) {
+                throw new PublicacionInvalidaException("puntajeJuego", "Cada desafío publicado otorga 350 puntos.");
+            }
+            if (orden == 5 &amp;&amp; (sinTexto(datos.getOpcionC()) || sinTexto(datos.getOpcionD()))) {
+                throw new PublicacionInvalidaException("ordenDiagnostico", "La misión 5 requiere cuatro fragmentos.");
+            }
+            if (orden == 6 &amp;&amp; (!contieneBloque(datos.getEnunciado(), "Texto original:") ||
+                    !contieneBloque(datos.getEnunciado(), "Resumen de IA:"))) {
+                throw new PublicacionInvalidaException("enunciado",
+                        "La misión 6 debe incluir los párrafos «Texto original:» y «Resumen de IA:», ambos con texto.");
+            }
+        }
+        desafio.setPublicadoDiagnostico(publicar);
+        desafio.setOrdenDiagnostico(publicar ? orden : null);
+        desafio.setMensajeNia(datos.getMensajeNia());
+    }
+
+    private boolean contieneBloque(String enunciado, String prefijo) {
+        for (String parrafo : enunciado.strip().split("\\R(?:[ \\t]*\\R)+")) {
+            String texto = parrafo.strip();
+            if (texto.startsWith(prefijo) &amp;&amp; !texto.substring(prefijo.length()).isBlank()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean sinTexto(String texto) {
+        return texto == null || texto.isBlank();
+    }
+
+    private void guardar(Desafio desafio) {
+        try {
+            repository.saveAndFlush(desafio);
+        } catch (DataIntegrityViolationException ex) {
+            if (ex.getMostSpecificCause() instanceof SQLException sql &amp;&amp; "23505".equals(sql.getSQLState())) {
+                throw ordenOcupado();
+            }
+            throw ex;
+        }
+    }
+
+    private PublicacionInvalidaException ordenOcupado() {
+        return new PublicacionInvalidaException("ordenDiagnostico", "Ya hay un desafío publicado en esa posición.");
+    }
+
+    private Desafio exigirDesafio(Long id, Optional&lt;Desafio&gt; resultado) {
+        return resultado.orElseThrow(() -&gt; new NoSuchElementException("No se encontró el desafío #" + id + "."));
+    }
+}</code></pre></details></section>
+<section><h3>IntentoDiagnosticoService</h3><details><summary>Antes · IntentoDiagnosticoService.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import static cl.ipss.misionia.entity.Habilidad.*;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import cl.ipss.misionia.entity.Habilidad;
+import cl.ipss.misionia.entity.IntentoDiagnostico;
+import cl.ipss.misionia.entity.RespuestaIntento;
+import cl.ipss.misionia.repository.IntentoDiagnosticoRepository;
+import cl.ipss.misionia.repository.RespuestaIntentoRepository;
+import cl.ipss.misionia.repository.UsuarioRepository;
+
+@Service
+public class IntentoDiagnosticoService {
+
+    private static final List&lt;Map&lt;Habilidad, Integer&gt;&gt; PESOS_ORIGINALES = List.of(
+            Map.of(PENSAMIENTO_CRITICO, 2, RAZONAMIENTO_LOGICO, 1),
+            Map.of(RAZONAMIENTO_LOGICO, 2, PENSAMIENTO_CRITICO, 1),
+            Map.of(VERIFICACION_INFORMACION, 2, PENSAMIENTO_CRITICO, 1),
+            Map.of(AUTONOMIA_IA, 2, RESOLUCION_PROBLEMAS, 1),
+            Map.of(VERIFICACION_INFORMACION, 2, PENSAMIENTO_CRITICO, 1),
+            Map.of(RESOLUCION_PROBLEMAS, 2, RAZONAMIENTO_LOGICO, 1),
+            Map.of(PENSAMIENTO_CRITICO, 2, AUTONOMIA_IA, 1),
+            Map.of(RAZONAMIENTO_LOGICO, 1, PENSAMIENTO_CRITICO, 1, VERIFICACION_INFORMACION, 1,
+                    RESOLUCION_PROBLEMAS, 1, AUTONOMIA_IA, 1));
+    private static final List&lt;String&gt; IDS_HABILIDAD = List.of("logica", "critico", "verificacion", "resolucion", "autonomia");
+    private static final int PUNTOS_POR_ACIERTO = 350;
+
+    private final IntentoDiagnosticoRepository intentos;
+    private final RespuestaIntentoRepository respuestas;
+    private final DesafioService desafios;
+    private final ObjectMapper json;
+    private final UsuarioRepository usuarios;
+
+    public IntentoDiagnosticoService(IntentoDiagnosticoRepository intentos,
+            RespuestaIntentoRepository respuestas, DesafioService desafios, ObjectMapper json, UsuarioRepository usuarios) {
+        this.intentos = intentos;
+        this.respuestas = respuestas;
+        this.desafios = desafios;
+        this.json = json;
+        this.usuarios = usuarios;
+    }
+
+    @Transactional
+    public EstadoIntento crear(String correo) {
+        var propietario = usuarios.findOneByCorreo(correo).orElseThrow();
+        var pendiente = buscarPendiente(correo);
+        if (pendiente.isPresent()) {
+            var intento = pendiente.orElseThrow();
+            return estado(intento, leerDesafios(intento));
+        }
+        List&lt;DesafioPublicado&gt; participantes = desafios.listarDiagnostico().stream()
+                .map(DesafioPublicado::desde).toList();
+        if (participantes.isEmpty()) {
+            throw new IllegalStateException("No hay misiones disponibles en este momento.");
+        }
+        if (participantes.stream().anyMatch(d -&gt; d.orden() &lt; 1 || d.habilidadPrincipal() == null ||
+                d.puntaje() != PUNTOS_POR_ACIERTO || !opcionDisponible(d, d.respuestaCorrecta()))) {
+            throw new IllegalStateException("La configuración del diagnóstico no es válida.");
+        }
+        var intento = intentos.save(new IntentoDiagnostico(json.writeValueAsString(participantes), propietario));
+        return estado(intento, participantes);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional&lt;UUID&gt; buscarUltimoCompletadoId(String correo) {
+        return intentos.findFirstByPropietarioCorreoAndCompletadoTrueOrderByFechaFinDesc(correo)
+                .map(IntentoDiagnostico::getId);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional&lt;UUID&gt; buscarPendienteId(String correo) {
+        return buscarPendiente(correo).map(IntentoDiagnostico::getId);
+    }
+
+    private Optional&lt;IntentoDiagnostico&gt; buscarPendiente(String correo) {
+        return intentos.findFirstByPropietarioCorreoAndCompletadoFalseAndDesafiosJsonIsNotNullOrderByFechaInicioDesc(
+                correo);
+    }
+
+    @Transactional(readOnly = true)
+    public EstadoIntento obtenerEstado(UUID id, String correo) {
+        var intento = intentos.findByIdAndPropietarioCorreo(id, correo).orElseThrow();
+        return estado(intento, leerDesafios(intento));
+    }
+
+    @Transactional
+    public Confirmacion confirmar(UUID id, String correo, Seleccion seleccion) {
+        var intento = intentos.findOneByIdAndPropietarioCorreo(id, correo).orElseThrow();
+        if (seleccion == null || seleccion.ordenDesafio() == null || seleccion.opcionSeleccionada() == null
+                || !seleccion.opcionSeleccionada().matches("[A-D]")) {
+            throw new IllegalArgumentException("Selecciona una alternativa válida.");
+        }
+        var participantes = leerDesafios(intento);
+        var desafio = participantes.stream().filter(d -&gt; d.orden() == seleccion.ordenDesafio()).findFirst()
+                .orElseThrow(() -&gt; new IllegalArgumentException("La misión no pertenece a este intento."));
+        var guardadas = new ArrayList&lt;&gt;(respuestas.findAllByIntentoIdOrderByOrdenDesafioAsc(id));
+        var anterior = guardadas.stream().filter(r -&gt; r.getOrdenDesafio() == desafio.orden()).findFirst();
+        if (anterior.isPresent()) {
+            if (!anterior.orElseThrow().getOpcionSeleccionada().equals(seleccion.opcionSeleccionada())) {
+                throw new IllegalStateException("Esta misión ya tiene una respuesta confirmada.");
+            }
+        } else {
+            if (intento.isCompletado() || guardadas.size() &gt;= participantes.size()
+                    || participantes.get(guardadas.size()).orden() != desafio.orden()) {
+                throw new IllegalStateException("Responde primero la misión pendiente.");
+            }
+            String opcion = seleccion.opcionSeleccionada();
+            if (!opcionDisponible(desafio, opcion)) {
+                throw new IllegalArgumentException("La alternativa no está disponible en esta misión.");
+            }
+            guardadas.add(respuestas.save(new RespuestaIntento(intento, desafio.orden(), opcion,
+                    opcion.equals(desafio.respuestaCorrecta()))));
+        }
+
+        var evaluadas = evaluarGuardadas(guardadas, participantes);
+        var marcador = marcador(evaluadas, participantes.size());
+        boolean completado = marcador.respondidas() == marcador.total();
+        if (anterior.isEmpty() &amp;&amp; completado) {
+            Map&lt;Habilidad, Integer&gt; puntos = new EnumMap&lt;&gt;(Habilidad.class);
+            for (int i = 0; i &lt; guardadas.size(); i++) {
+                if (guardadas.get(i).isCorrecta()) {
+                    acumular(puntos, pesosDelDesafio(participantes.get(i)));
+                }
+            }
+            int mejorRacha = evaluadas.stream().mapToInt(RespuestaConfirmada::racha).max().orElse(0);
+            intento.completar(marcador.puntaje(), marcador.aciertos(), mejorRacha, puntos);
+        }
+        var confirmada = evaluadas.stream().filter(r -&gt; r.ordenDesafio() == desafio.orden()).findFirst().orElseThrow();
+        return new Confirmacion(confirmada, marcador, completado);
+    }
+
+    private EstadoIntento estado(IntentoDiagnostico intento, List&lt;DesafioPublicado&gt; participantes) {
+        var guardadas = respuestas.findAllByIntentoIdOrderByOrdenDesafioAsc(intento.getId());
+        var evaluadas = evaluarGuardadas(guardadas, participantes);
+        // Un intento histórico sin instantánea conserva su resultado y sus respuestas registradas.
+        var preguntas = participantes.stream().map(PreguntaDiagnostico::desde).toList();
+        int total = participantes.isEmpty() &amp;&amp; intento.isCompletado() ? guardadas.size() : participantes.size();
+        var marcador = marcador(evaluadas, total);
+        return new EstadoIntento(intento.getId(), preguntas, evaluadas, marcador,
+                total &gt; 0 &amp;&amp; evaluadas.size() == total);
+    }
+
+    private List&lt;RespuestaConfirmada&gt; evaluarGuardadas(List&lt;RespuestaIntento&gt; guardadas,
+            List&lt;DesafioPublicado&gt; participantes) {
+        List&lt;RespuestaConfirmada&gt; evaluadas = new ArrayList&lt;&gt;();
+        int racha = 0;
+        for (var respuesta : guardadas) {
+            var desafio = participantes.stream().filter(d -&gt; d.orden() == respuesta.getOrdenDesafio())
+                    .findFirst().orElse(null);
+            racha = respuesta.isCorrecta() ? racha + 1 : 0;
+            String explicacion = null;
+            if (desafio != null) {
+                var error = desafio.feedbackIncorrecto();
+                explicacion = respuesta.isCorrecta() || error == null || error.isBlank()
+                        ? desafio.feedbackCorrecto() : error;
+            }
+            evaluadas.add(new RespuestaConfirmada(respuesta.getOrdenDesafio(), respuesta.getOpcionSeleccionada(),
+                    respuesta.isCorrecta(), desafio == null ? null : desafio.respuestaCorrecta(), explicacion,
+                    respuesta.isCorrecta() ? PUNTOS_POR_ACIERTO : 0, racha));
+        }
+        return evaluadas;
+    }
+
+    private Marcador marcador(List&lt;RespuestaConfirmada&gt; evaluadas, int total) {
+        int aciertos = (int) evaluadas.stream().filter(RespuestaConfirmada::correcta).count();
+        int racha = evaluadas.isEmpty() ? 0 : evaluadas.getLast().racha();
+        int porcentaje = total == 0 ? 0 : (int) Math.floor(100.0 * evaluadas.size() / total);
+        return new Marcador(aciertos * PUNTOS_POR_ACIERTO, racha, aciertos, evaluadas.size(), total,
+                total * PUNTOS_POR_ACIERTO, porcentaje);
+    }
+
+    @Transactional(readOnly = true)
+    public Resultado obtenerResultado(UUID id, String correo) {
+        IntentoDiagnostico intento = intentos.findByIdAndPropietarioCorreo(id, correo)
+                .filter(IntentoDiagnostico::isCompletado).orElseThrow(NoSuchElementException::new);
+        return resumir(intento, respuestas.findAllByIntentoIdOrderByOrdenDesafioAsc(id), leerDesafios(intento));
+    }
+
+    private boolean opcionDisponible(DesafioPublicado desafio, String opcion) {
+        return desafio.opciones().stream().anyMatch(alternativa -&gt; alternativa.id().equals(opcion));
+    }
+
+    private List&lt;DesafioPublicado&gt; leerDesafios(IntentoDiagnostico intento) {
+        // Los intentos anteriores a la captura conservan sus respuestas y resultados.
+        return intento.getDesafiosJson() == null ? List.of()
+                : json.readValue(intento.getDesafiosJson(), new TypeReference&lt;List&lt;DesafioPublicado&gt;&gt;() {});
+    }
+
+    private Map&lt;Habilidad, Integer&gt; pesosDelDesafio(DesafioPublicado desafio) {
+        if (desafio.orden() &lt;= PESOS_ORIGINALES.size()) {
+            return PESOS_ORIGINALES.get(desafio.orden() - 1);
+        }
+        Map&lt;Habilidad, Integer&gt; pesos = new EnumMap&lt;&gt;(Habilidad.class);
+        pesos.put(desafio.habilidadPrincipal(), 2);
+        if (desafio.habilidadSecundaria() != null) {
+            pesos.merge(desafio.habilidadSecundaria(), 1, Integer::sum);
+        }
+        return pesos;
+    }
+
+    private void acumular(Map&lt;Habilidad, Integer&gt; totales, Map&lt;Habilidad, Integer&gt; pesos) {
+        pesos.forEach((habilidad, peso) -&gt; totales.merge(habilidad, peso, Integer::sum));
+    }
+
+    private Resultado resumir(IntentoDiagnostico intento, List&lt;RespuestaIntento&gt; guardadas,
+            List&lt;DesafioPublicado&gt; participantes) {
+        Map&lt;Habilidad, Integer&gt; maximos = new EnumMap&lt;&gt;(Habilidad.class);
+        if (participantes.isEmpty()) {
+            // Los resultados sin captura son anteriores a la ampliación del banco.
+            guardadas.forEach(r -&gt; acumular(maximos, PESOS_ORIGINALES.get(r.getOrdenDesafio() - 1)));
+        } else {
+            participantes.forEach(d -&gt; acumular(maximos, pesosDelDesafio(d)));
+        }
+        List&lt;Indicador&gt; indicadores = new ArrayList&lt;&gt;();
+        for (Habilidad habilidad : Habilidad.values()) {
+            int maximo = maximos.getOrDefault(habilidad, 0);
+            int puntos = intento.puntos(habilidad);
+            Integer porcentaje = maximo == 0 ? null : (int) Math.round(puntos * 100.0 / maximo);
+            String nivel = porcentaje == null ? "Sin evidencia suficiente"
+                    : porcentaje &lt; 40 ? "Prioridad de fortalecimiento"
+                    : porcentaje &lt; 70 ? "En desarrollo" : "Fortaleza inicial";
+            indicadores.add(new Indicador(IDS_HABILIDAD.get(habilidad.ordinal()), habilidad.getEtiqueta(),
+                    puntos, maximo, porcentaje, nivel));
+        }
+        List&lt;Indicador&gt; conEvidencia = indicadores.stream().filter(i -&gt; i.maximo() &gt; 0).toList();
+        boolean equilibrado = conEvidencia.stream().allMatch(i -&gt; i.porcentaje() == 100);
+        Comparator&lt;Indicador&gt; porPorcentaje = Comparator.comparingInt(Indicador::porcentaje);
+        return new Resultado(intento.getRespuestasCorrectas(), intento.getPuntajeJuego(), intento.getMejorRacha(),
+                guardadas.size() * PUNTOS_POR_ACIERTO, indicadores,
+                conEvidencia.stream().max(porPorcentaje).orElseThrow(),
+                equilibrado ? null : conEvidencia.stream().min(porPorcentaje).orElseThrow(),
+                equilibrado, guardadas.stream().map(r -&gt;
+                        new SeleccionEvaluada(r.getOrdenDesafio(), r.getOpcionSeleccionada(), r.isCorrecta())).toList(),
+                participantes);
+    }
+
+    public record Seleccion(Integer ordenDesafio, String opcionSeleccionada) {}
+    public record SeleccionEvaluada(int ordenDesafio, String opcionSeleccionada, boolean correcta) {}
+    public record EstadoIntento(UUID intentoId, List&lt;PreguntaDiagnostico&gt; desafios,
+            List&lt;RespuestaConfirmada&gt; respuestas, Marcador marcador, boolean completado) {}
+    public record Confirmacion(RespuestaConfirmada respuesta, Marcador marcador, boolean completado) {}
+    public record RespuestaConfirmada(int ordenDesafio, String opcionSeleccionada, boolean correcta,
+            String opcionCorrecta, String explicacion, int puntos, int racha) {}
+    public record Marcador(int puntaje, int racha, int aciertos, int respondidas, int total,
+            int puntajeMaximo, int porcentaje) {}
+    public record Indicador(String id, String nombre, int puntos, int maximo, Integer porcentaje, String nivel) {}
+    public record Resultado(int respuestasCorrectas, int puntajeJuego, int mejorRacha, int puntajeMaximo,
+            List&lt;Indicador&gt; indicadores, Indicador fortaleza, Indicador prioridad, boolean equilibrado,
+            List&lt;SeleccionEvaluada&gt; respuestas, @JsonIgnore List&lt;DesafioPublicado&gt; desafios) {}
+}</code></pre></details><details><summary>Contrato · IIntentoDiagnosticoService.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+public interface IIntentoDiagnosticoService {
+    EstadoIntento crear(String correo);
+
+    Optional&lt;UUID&gt; buscarUltimoCompletadoId(String correo);
+
+    Optional&lt;UUID&gt; buscarPendienteId(String correo);
+
+    EstadoIntento obtenerEstado(UUID id, String correo);
+
+    Confirmacion confirmar(UUID id, String correo, Seleccion seleccion);
+
+    Resultado obtenerResultado(UUID id, String correo);
+
+    record Seleccion(Integer ordenDesafio, String opcionSeleccionada) {}
+
+    record SeleccionEvaluada(int ordenDesafio, String opcionSeleccionada, boolean correcta) {}
+
+    record EstadoIntento(UUID intentoId, List&lt;PreguntaDiagnostico&gt; desafios,
+            List&lt;RespuestaConfirmada&gt; respuestas, Marcador marcador, boolean completado) {}
+
+    record Confirmacion(RespuestaConfirmada respuesta, Marcador marcador, boolean completado) {}
+
+    record RespuestaConfirmada(int ordenDesafio, String opcionSeleccionada, boolean correcta,
+            String opcionCorrecta, String explicacion, int puntos, int racha) {}
+
+    record Marcador(int puntaje, int racha, int aciertos, int respondidas, int total,
+            int puntajeMaximo, int porcentaje) {}
+
+    record Indicador(String id, String nombre, int puntos, int maximo, Integer porcentaje, String nivel) {}
+
+    record Resultado(int respuestasCorrectas, int puntajeJuego, int mejorRacha, int puntajeMaximo,
+            List&lt;Indicador&gt; indicadores, Indicador fortaleza, Indicador prioridad, boolean equilibrado,
+            List&lt;SeleccionEvaluada&gt; respuestas, @JsonIgnore List&lt;DesafioPublicado&gt; desafios) {}
+}</code></pre></details><details><summary>Implementación · IntentoDiagnosticoServiceImpl.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import static cl.ipss.misionia.entity.Habilidad.*;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import cl.ipss.misionia.entity.Habilidad;
+import cl.ipss.misionia.entity.IntentoDiagnostico;
+import cl.ipss.misionia.entity.RespuestaIntento;
+import cl.ipss.misionia.repository.IntentoDiagnosticoRepository;
+import cl.ipss.misionia.repository.RespuestaIntentoRepository;
+import cl.ipss.misionia.repository.UsuarioRepository;
+
+@Service
+public class IntentoDiagnosticoServiceImpl implements IIntentoDiagnosticoService {
+
+    private static final List&lt;Map&lt;Habilidad, Integer&gt;&gt; PESOS_ORIGINALES = List.of(
+            Map.of(PENSAMIENTO_CRITICO, 2, RAZONAMIENTO_LOGICO, 1),
+            Map.of(RAZONAMIENTO_LOGICO, 2, PENSAMIENTO_CRITICO, 1),
+            Map.of(VERIFICACION_INFORMACION, 2, PENSAMIENTO_CRITICO, 1),
+            Map.of(AUTONOMIA_IA, 2, RESOLUCION_PROBLEMAS, 1),
+            Map.of(VERIFICACION_INFORMACION, 2, PENSAMIENTO_CRITICO, 1),
+            Map.of(RESOLUCION_PROBLEMAS, 2, RAZONAMIENTO_LOGICO, 1),
+            Map.of(PENSAMIENTO_CRITICO, 2, AUTONOMIA_IA, 1),
+            Map.of(RAZONAMIENTO_LOGICO, 1, PENSAMIENTO_CRITICO, 1, VERIFICACION_INFORMACION, 1,
+                    RESOLUCION_PROBLEMAS, 1, AUTONOMIA_IA, 1));
+    private static final List&lt;String&gt; IDS_HABILIDAD = List.of("logica", "critico", "verificacion", "resolucion", "autonomia");
+    private static final int PUNTOS_POR_ACIERTO = 350;
+
+    private final IntentoDiagnosticoRepository intentos;
+    private final RespuestaIntentoRepository respuestas;
+    private final IDesafioService desafios;
+    private final ObjectMapper json;
+    private final UsuarioRepository usuarios;
+
+    public IntentoDiagnosticoServiceImpl(IntentoDiagnosticoRepository intentos,
+            RespuestaIntentoRepository respuestas, IDesafioService desafios, ObjectMapper json, UsuarioRepository usuarios) {
+        this.intentos = intentos;
+        this.respuestas = respuestas;
+        this.desafios = desafios;
+        this.json = json;
+        this.usuarios = usuarios;
+    }
+
+    @Override
+    @Transactional
+    public EstadoIntento crear(String correo) {
+        var propietario = usuarios.findOneByCorreo(correo).orElseThrow();
+        var pendiente = buscarPendiente(correo);
+        if (pendiente.isPresent()) {
+            var intento = pendiente.orElseThrow();
+            return estado(intento, leerDesafios(intento));
+        }
+        List&lt;DesafioPublicado&gt; participantes = desafios.listarDiagnostico().stream()
+                .map(DesafioPublicado::desde).toList();
+        if (participantes.isEmpty()) {
+            throw new IllegalStateException("No hay misiones disponibles en este momento.");
+        }
+        if (participantes.stream().anyMatch(d -&gt; d.orden() &lt; 1 || d.habilidadPrincipal() == null ||
+                d.puntaje() != PUNTOS_POR_ACIERTO || !opcionDisponible(d, d.respuestaCorrecta()))) {
+            throw new IllegalStateException("La configuración del diagnóstico no es válida.");
+        }
+        var intento = intentos.save(new IntentoDiagnostico(json.writeValueAsString(participantes), propietario));
+        return estado(intento, participantes);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional&lt;UUID&gt; buscarUltimoCompletadoId(String correo) {
+        return intentos.findFirstByPropietarioCorreoAndCompletadoTrueOrderByFechaFinDesc(correo)
+                .map(IntentoDiagnostico::getId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional&lt;UUID&gt; buscarPendienteId(String correo) {
+        return buscarPendiente(correo).map(IntentoDiagnostico::getId);
+    }
+
+    private Optional&lt;IntentoDiagnostico&gt; buscarPendiente(String correo) {
+        return intentos.findFirstByPropietarioCorreoAndCompletadoFalseAndDesafiosJsonIsNotNullOrderByFechaInicioDesc(
+                correo);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public EstadoIntento obtenerEstado(UUID id, String correo) {
+        var intento = intentos.findByIdAndPropietarioCorreo(id, correo).orElseThrow();
+        return estado(intento, leerDesafios(intento));
+    }
+
+    @Override
+    @Transactional
+    public Confirmacion confirmar(UUID id, String correo, Seleccion seleccion) {
+        var intento = intentos.findOneByIdAndPropietarioCorreo(id, correo).orElseThrow();
+        if (seleccion == null || seleccion.ordenDesafio() == null || seleccion.opcionSeleccionada() == null
+                || !seleccion.opcionSeleccionada().matches("[A-D]")) {
+            throw new IllegalArgumentException("Selecciona una alternativa válida.");
+        }
+        var participantes = leerDesafios(intento);
+        var desafio = participantes.stream().filter(d -&gt; d.orden() == seleccion.ordenDesafio()).findFirst()
+                .orElseThrow(() -&gt; new IllegalArgumentException("La misión no pertenece a este intento."));
+        var guardadas = new ArrayList&lt;&gt;(respuestas.findAllByIntentoIdOrderByOrdenDesafioAsc(id));
+        var anterior = guardadas.stream().filter(r -&gt; r.getOrdenDesafio() == desafio.orden()).findFirst();
+        if (anterior.isPresent()) {
+            if (!anterior.orElseThrow().getOpcionSeleccionada().equals(seleccion.opcionSeleccionada())) {
+                throw new IllegalStateException("Esta misión ya tiene una respuesta confirmada.");
+            }
+        } else {
+            if (intento.isCompletado() || guardadas.size() &gt;= participantes.size()
+                    || participantes.get(guardadas.size()).orden() != desafio.orden()) {
+                throw new IllegalStateException("Responde primero la misión pendiente.");
+            }
+            String opcion = seleccion.opcionSeleccionada();
+            if (!opcionDisponible(desafio, opcion)) {
+                throw new IllegalArgumentException("La alternativa no está disponible en esta misión.");
+            }
+            guardadas.add(respuestas.save(new RespuestaIntento(intento, desafio.orden(), opcion,
+                    opcion.equals(desafio.respuestaCorrecta()))));
+        }
+
+        var evaluadas = evaluarGuardadas(guardadas, participantes);
+        var marcador = marcador(evaluadas, participantes.size());
+        boolean completado = marcador.respondidas() == marcador.total();
+        if (anterior.isEmpty() &amp;&amp; completado) {
+            Map&lt;Habilidad, Integer&gt; puntos = new EnumMap&lt;&gt;(Habilidad.class);
+            for (int i = 0; i &lt; guardadas.size(); i++) {
+                if (guardadas.get(i).isCorrecta()) {
+                    acumular(puntos, pesosDelDesafio(participantes.get(i)));
+                }
+            }
+            int mejorRacha = evaluadas.stream().mapToInt(RespuestaConfirmada::racha).max().orElse(0);
+            intento.completar(marcador.puntaje(), marcador.aciertos(), mejorRacha, puntos);
+        }
+        var confirmada = evaluadas.stream().filter(r -&gt; r.ordenDesafio() == desafio.orden()).findFirst().orElseThrow();
+        return new Confirmacion(confirmada, marcador, completado);
+    }
+
+    private EstadoIntento estado(IntentoDiagnostico intento, List&lt;DesafioPublicado&gt; participantes) {
+        var guardadas = respuestas.findAllByIntentoIdOrderByOrdenDesafioAsc(intento.getId());
+        var evaluadas = evaluarGuardadas(guardadas, participantes);
+        // Un intento histórico sin instantánea conserva su resultado y sus respuestas registradas.
+        var preguntas = participantes.stream().map(PreguntaDiagnostico::desde).toList();
+        int total = participantes.isEmpty() &amp;&amp; intento.isCompletado() ? guardadas.size() : participantes.size();
+        var marcador = marcador(evaluadas, total);
+        return new EstadoIntento(intento.getId(), preguntas, evaluadas, marcador,
+                total &gt; 0 &amp;&amp; evaluadas.size() == total);
+    }
+
+    private List&lt;RespuestaConfirmada&gt; evaluarGuardadas(List&lt;RespuestaIntento&gt; guardadas,
+            List&lt;DesafioPublicado&gt; participantes) {
+        List&lt;RespuestaConfirmada&gt; evaluadas = new ArrayList&lt;&gt;();
+        int racha = 0;
+        for (var respuesta : guardadas) {
+            var desafio = participantes.stream().filter(d -&gt; d.orden() == respuesta.getOrdenDesafio())
+                    .findFirst().orElse(null);
+            racha = respuesta.isCorrecta() ? racha + 1 : 0;
+            String explicacion = null;
+            if (desafio != null) {
+                var error = desafio.feedbackIncorrecto();
+                explicacion = respuesta.isCorrecta() || error == null || error.isBlank()
+                        ? desafio.feedbackCorrecto() : error;
+            }
+            evaluadas.add(new RespuestaConfirmada(respuesta.getOrdenDesafio(), respuesta.getOpcionSeleccionada(),
+                    respuesta.isCorrecta(), desafio == null ? null : desafio.respuestaCorrecta(), explicacion,
+                    respuesta.isCorrecta() ? PUNTOS_POR_ACIERTO : 0, racha));
+        }
+        return evaluadas;
+    }
+
+    private Marcador marcador(List&lt;RespuestaConfirmada&gt; evaluadas, int total) {
+        int aciertos = (int) evaluadas.stream().filter(RespuestaConfirmada::correcta).count();
+        int racha = evaluadas.isEmpty() ? 0 : evaluadas.getLast().racha();
+        int porcentaje = total == 0 ? 0 : (int) Math.floor(100.0 * evaluadas.size() / total);
+        return new Marcador(aciertos * PUNTOS_POR_ACIERTO, racha, aciertos, evaluadas.size(), total,
+                total * PUNTOS_POR_ACIERTO, porcentaje);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Resultado obtenerResultado(UUID id, String correo) {
+        IntentoDiagnostico intento = intentos.findByIdAndPropietarioCorreo(id, correo)
+                .filter(IntentoDiagnostico::isCompletado).orElseThrow(NoSuchElementException::new);
+        return resumir(intento, respuestas.findAllByIntentoIdOrderByOrdenDesafioAsc(id), leerDesafios(intento));
+    }
+
+    private boolean opcionDisponible(DesafioPublicado desafio, String opcion) {
+        return desafio.opciones().stream().anyMatch(alternativa -&gt; alternativa.id().equals(opcion));
+    }
+
+    private List&lt;DesafioPublicado&gt; leerDesafios(IntentoDiagnostico intento) {
+        // Los intentos anteriores a la captura conservan sus respuestas y resultados.
+        return intento.getDesafiosJson() == null ? List.of()
+                : json.readValue(intento.getDesafiosJson(), new TypeReference&lt;List&lt;DesafioPublicado&gt;&gt;() {});
+    }
+
+    private Map&lt;Habilidad, Integer&gt; pesosDelDesafio(DesafioPublicado desafio) {
+        if (desafio.orden() &lt;= PESOS_ORIGINALES.size()) {
+            return PESOS_ORIGINALES.get(desafio.orden() - 1);
+        }
+        Map&lt;Habilidad, Integer&gt; pesos = new EnumMap&lt;&gt;(Habilidad.class);
+        pesos.put(desafio.habilidadPrincipal(), 2);
+        if (desafio.habilidadSecundaria() != null) {
+            pesos.merge(desafio.habilidadSecundaria(), 1, Integer::sum);
+        }
+        return pesos;
+    }
+
+    private void acumular(Map&lt;Habilidad, Integer&gt; totales, Map&lt;Habilidad, Integer&gt; pesos) {
+        pesos.forEach((habilidad, peso) -&gt; totales.merge(habilidad, peso, Integer::sum));
+    }
+
+    private Resultado resumir(IntentoDiagnostico intento, List&lt;RespuestaIntento&gt; guardadas,
+            List&lt;DesafioPublicado&gt; participantes) {
+        Map&lt;Habilidad, Integer&gt; maximos = new EnumMap&lt;&gt;(Habilidad.class);
+        if (participantes.isEmpty()) {
+            // Los resultados sin captura son anteriores a la ampliación del banco.
+            guardadas.forEach(r -&gt; acumular(maximos, PESOS_ORIGINALES.get(r.getOrdenDesafio() - 1)));
+        } else {
+            participantes.forEach(d -&gt; acumular(maximos, pesosDelDesafio(d)));
+        }
+        List&lt;Indicador&gt; indicadores = new ArrayList&lt;&gt;();
+        for (Habilidad habilidad : Habilidad.values()) {
+            int maximo = maximos.getOrDefault(habilidad, 0);
+            int puntos = intento.puntos(habilidad);
+            Integer porcentaje = maximo == 0 ? null : (int) Math.round(puntos * 100.0 / maximo);
+            String nivel = porcentaje == null ? "Sin evidencia suficiente"
+                    : porcentaje &lt; 40 ? "Prioridad de fortalecimiento"
+                    : porcentaje &lt; 70 ? "En desarrollo" : "Fortaleza inicial";
+            indicadores.add(new Indicador(IDS_HABILIDAD.get(habilidad.ordinal()), habilidad.getEtiqueta(),
+                    puntos, maximo, porcentaje, nivel));
+        }
+        List&lt;Indicador&gt; conEvidencia = indicadores.stream().filter(i -&gt; i.maximo() &gt; 0).toList();
+        boolean equilibrado = conEvidencia.stream().allMatch(i -&gt; i.porcentaje() == 100);
+        Comparator&lt;Indicador&gt; porPorcentaje = Comparator.comparingInt(Indicador::porcentaje);
+        return new Resultado(intento.getRespuestasCorrectas(), intento.getPuntajeJuego(), intento.getMejorRacha(),
+                guardadas.size() * PUNTOS_POR_ACIERTO, indicadores,
+                conEvidencia.stream().max(porPorcentaje).orElseThrow(),
+                equilibrado ? null : conEvidencia.stream().min(porPorcentaje).orElseThrow(),
+                equilibrado, guardadas.stream().map(r -&gt;
+                        new SeleccionEvaluada(r.getOrdenDesafio(), r.getOpcionSeleccionada(), r.isCorrecta())).toList(),
+                participantes);
+    }
+}</code></pre></details></section>
+<section><h3>BancoFortalecimiento</h3><details><summary>Antes · BancoFortalecimiento.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.io.IOException;
+import java.text.Normalizer;
+import java.util.*;
+import java.util.stream.Collectors;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
+import cl.ipss.misionia.entity.ActividadFortalecimiento;
+import cl.ipss.misionia.entity.ActividadFortalecimiento.Tipo;
+import cl.ipss.misionia.entity.Habilidad;
+import cl.ipss.misionia.entity.PracticaFortalecimiento.Nivel;
+import cl.ipss.misionia.repository.ActividadFortalecimientoRepository;
+
+import static cl.ipss.misionia.entity.PracticaFortalecimiento.TOTAL_ACTIVIDADES;
+
+@Service
+public class BancoFortalecimiento {
+    public static final int MAXIMO_POR_TIPO = 4;
+    private static final int MINIMO_POR_TIPO = TOTAL_ACTIVIDADES / 2;
+    // La semilla permanece disponible como fila de bloqueo aunque el docente la archive.
+    private static final String FILA_BLOQUEO = "RAZONAMIENTO_LOGICO-INICIAL-1";
+    static final Set&lt;String&gt; SELECCION_INICIAL = Set.of(
+            FILA_BLOQUEO, "PENSAMIENTO_CRITICO-INICIAL-1", "RESOLUCION_PROBLEMAS-INTERMEDIO-3",
+            "AUTONOMIA_IA-INICIAL-3", "PENSAMIENTO_CRITICO-INICIAL-2", "VERIFICACION_INFORMACION-INICIAL-2",
+            "RESOLUCION_PROBLEMAS-INTERMEDIO-4", "AUTONOMIA_IA-INICIAL-2");
+
+    private final Map&lt;Habilidad, Map&lt;Nivel, List&lt;Ejercicio&gt;&gt;&gt; banco;
+    private final ActividadFortalecimientoRepository actividades;
+    private final ObjectMapper json;
+
+    public BancoFortalecimiento(ObjectMapper json, ActividadFortalecimientoRepository actividades) throws IOException {
+        this.json = json;
+        this.actividades = actividades;
+        try (var archivo = new ClassPathResource("fortalecimiento/banco.json").getInputStream()) {
+            banco = json.readValue(archivo, new TypeReference&lt;&gt;() {});
+        }
+        for (Habilidad habilidad : Habilidad.values()) {
+            for (Nivel nivel : Nivel.values()) {
+                var ejercicios = banco.getOrDefault(habilidad, Map.of()).getOrDefault(nivel, List.of());
+                if (ejercicios.size() != TOTAL_ACTIVIDADES) {
+                    throw new IllegalStateException("Banco incompleto para " + habilidad + " / " + nivel);
+                }
+                for (int i = 0; i &lt; ejercicios.size(); i++) {
+                    var ejercicio = ejercicios.get(i);
+                    if (ejercicio.esAlternativa() != (i % 2 == 0) || !ejercicio.configuracionValida()) {
+                        throw new IllegalStateException("Actividad inválida para " + habilidad + " / " + nivel);
+                    }
+                }
+            }
+        }
+    }
+
+    @Transactional
+    public void importarBancoInicial() {
+        boolean bancoNuevo = actividades.count() == 0;
+        Set&lt;String&gt; importadas = actividades.findByClaveSemillaIsNotNull().stream()
+                .map(ActividadFortalecimiento::getClaveSemilla).collect(Collectors.toSet());
+        List&lt;ActividadFortalecimiento&gt; pendientes = new ArrayList&lt;&gt;();
+        for (Habilidad habilidad : Habilidad.values()) {
+            for (Nivel nivel : Nivel.values()) {
+                List&lt;Ejercicio&gt; ejercicios = banco.get(habilidad).get(nivel);
+                for (int i = 0; i &lt; ejercicios.size(); i++) {
+                    String clave = habilidad.name() + "-" + nivel.name() + "-" + (i + 1);
+                    if (!importadas.contains(clave)) {
+                        var ejercicio = ejercicios.get(i);
+                        var tipo = ejercicio.esAlternativa() ? Tipo.ALTERNATIVA : Tipo.COMPLETAR;
+                        var actividad = new ActividadFortalecimiento(habilidad, nivel, tipo,
+                                json.writeValueAsString(ejercicio), clave);
+                        actividad.setActivo(bancoNuevo &amp;&amp; SELECCION_INICIAL.contains(clave));
+                        pendientes.add(actividad);
+                    }
+                }
+            }
+        }
+        actividades.saveAll(pendientes);
+    }
+
+    @Transactional(readOnly = true)
+    List&lt;ActividadAsignada&gt; seleccionar(Habilidad habilidad, Nivel nivel, List&lt;List&lt;ActividadAsignada&gt;&gt; historial) {
+        var activas = actividades.findByActivoTrueOrderById();
+        var alternativas = parejas(activas, Tipo.ALTERNATIVA, habilidad, nivel);
+        var escritas = parejas(activas, Tipo.COMPLETAR, habilidad, nivel);
+        var ejercicios = activas.stream().collect(Collectors.toMap(ActividadFortalecimiento::getId, this::leerEjercicio));
+        var usos = new HashMap&lt;Long, Integer&gt;();
+        var repeticiones = new HashMap&lt;Set&lt;Long&gt;, Integer&gt;();
+        Set&lt;Long&gt; anterior = Set.of();
+        for (var ronda : historial) {
+            anterior = idsDeRonda(ronda, ejercicios);
+            anterior.forEach(id -&gt; usos.merge(id, 1, Integer::sum));
+            repeticiones.merge(anterior, 1, Integer::sum);
+        }
+
+        Set&lt;Long&gt; ultimaCombinacion = anterior;
+        // Las parejas están ordenadas por afinidad. Dentro del mismo uso, favorece una combinación menos vista.
+        var elegidas = alternativas.stream()
+                .flatMap(a -&gt; escritas.stream().map(e -&gt; List.of(a.getFirst(), e.getFirst(), a.getLast(), e.getLast())))
+                .min(Comparator.&lt;List&lt;Long&gt;, Boolean&gt;comparing(ids -&gt; ultimaCombinacion.equals(Set.copyOf(ids)))
+                        .thenComparingInt(ids -&gt; ids.stream().mapToInt(id -&gt; usos.getOrDefault(id, 0)).sum())
+                        .thenComparingInt(ids -&gt; repeticiones.getOrDefault(Set.copyOf(ids), 0)))
+                .orElseThrow();
+        return elegidas.stream()
+                .map(id -&gt; new ActividadAsignada(id, orientar(ejercicios.get(id), habilidad, nivel))).toList();
+    }
+
+    private List&lt;List&lt;Long&gt;&gt; parejas(List&lt;ActividadFortalecimiento&gt; activas, Tipo tipo,
+            Habilidad habilidad, Nivel nivel) {
+        var porTipo = new ArrayList&lt;&gt;(activas.stream().filter(a -&gt; a.getTipo() == tipo).toList());
+        if (porTipo.size() &lt; MINIMO_POR_TIPO || porTipo.size() &gt; MAXIMO_POR_TIPO) {
+            throw new IllegalStateException("El banco necesita entre dos y cuatro actividades activas por tipo. "
+                    + "Pide a tu docente que revise el banco de actividades.");
+        }
+        porTipo.sort(Comparator.comparingInt(a -&gt; a.getHabilidad() == habilidad
+                ? (a.getNivel() == nivel ? 0 : 1) : 2));
+        var principal = porTipo.removeFirst();
+        porTipo.sort(Comparator.comparingInt(a -&gt; a.getNivel() == nivel ? 0 : 1));
+        porTipo.addFirst(principal);
+        var pares = new ArrayList&lt;List&lt;Long&gt;&gt;();
+        for (int i = 0; i &lt; porTipo.size() - 1; i++) {
+            for (int j = i + 1; j &lt; porTipo.size(); j++) {
+                pares.add(List.of(porTipo.get(i).getId(), porTipo.get(j).getId()));
+            }
+        }
+        return pares;
+    }
+
+    private Set&lt;Long&gt; idsDeRonda(List&lt;ActividadAsignada&gt; ronda, Map&lt;Long, Ejercicio&gt; activas) {
+        Set&lt;Long&gt; ids = new HashSet&lt;&gt;();
+        for (var asignada : ronda) {
+            if (asignada.idBanco() != null) {
+                ids.add(asignada.idBanco());
+            } else {
+                // Las rondas guardadas antes de la rotación solo conservaban el contenido.
+                var previo = asignada.ejercicio();
+                activas.forEach((id, actual) -&gt; {
+                    if (previo.esAlternativa() == actual.esAlternativa() &amp;&amp; previo.consigna().equals(actual.consigna())) {
+                        ids.add(id);
+                    }
+                });
+            }
+        }
+        return ids;
+    }
+
+    private Ejercicio orientar(Ejercicio ejercicio, Habilidad habilidad, Nivel nivel) {
+        String enfoque = switch (habilidad) {
+            case RAZONAMIENTO_LOGICO -&gt; "Separa lo que sabes de lo que estás suponiendo.";
+            case PENSAMIENTO_CRITICO -&gt; "Pregúntate qué razones sostienen la decisión.";
+            case VERIFICACION_INFORMACION -&gt; "Identifica qué dato podrías comprobar y dónde.";
+            case RESOLUCION_PROBLEMAS -&gt; "Aclara el objetivo y las condiciones antes de elegir.";
+            case AUTONOMIA_IA -&gt; "Decide con tu criterio y piensa cómo justificarlo.";
+        };
+        String inicio = switch (nivel) {
+            case INICIAL -&gt; "Lee la situación con calma. " + enfoque;
+            case INTERMEDIO -&gt; enfoque + " Formula tu propia justificación.";
+            case AVANZADO -&gt; enfoque + " Piensa qué dato cambiaría tu decisión.";
+            case EXPERTO -&gt; enfoque + " Resuelve por tu cuenta y busca un caso donde ese criterio tendría un límite.";
+        };
+        if (nivel == Nivel.INICIAL &amp;&amp; ejercicio.orientacion() != null &amp;&amp; !ejercicio.orientacion().isBlank()) {
+            inicio += " " + ejercicio.orientacion();
+        }
+
+        String reflexion = switch (nivel) {
+            case INICIAL -&gt; "Para tu próxima respuesta: " + enfoque;
+            case INTERMEDIO -&gt; enfoque + " Prueba el mismo criterio en otra situación.";
+            case AVANZADO -&gt; enfoque + " Explica cuándo dejaría de funcionar ese criterio.";
+            case EXPERTO -&gt; enfoque + " Contrasta casos y justifica qué criterio transferirías.";
+        };
+        return new Ejercicio(ejercicio.consigna(), ejercicio.opciones(), ejercicio.aceptadas(),
+                ejercicio.explicacion() + "\n\n" + reflexion, inicio);
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;VistaActividad&gt; listar(Habilidad habilidad, Nivel nivel, Tipo tipo, Boolean activo) {
+        return actividades.filtrar(habilidad, nivel, tipo, activo).stream().map(this::vista).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public VistaActividad obtener(Long id) {
+        return vista(buscar(id));
+    }
+
+    @Transactional(readOnly = true)
+    public Formulario formulario(Long id) {
+        var actividad = obtener(id);
+        var e = actividad.ejercicio();
+        return new Formulario(actividad.habilidad(), actividad.nivel(), actividad.tipo(), e.consigna(),
+                e.esAlternativa() ? e.opciones().get(0) : "",
+                e.esAlternativa() ? e.opciones().get(1) : "",
+                e.esAlternativa() ? e.opciones().get(2) : "",
+                e.aceptadas().getFirst(), String.join("\n", e.aceptadas().subList(1, e.aceptadas().size())),
+                e.explicacion(), e.orientacion());
+    }
+
+    @Transactional
+    public void guardar(Long id, Formulario datos) {
+        String contenido = json.writeValueAsString(validar(datos));
+        if (id == null) {
+            var actividad = new ActividadFortalecimiento(datos.habilidad(), datos.nivel(), datos.tipo(), contenido, null);
+            actividad.setActivo(false);
+            actividades.save(actividad);
+            return;
+        }
+        bloquearBanco();
+        var actividad = buscar(id);
+        if (actividad.isActivo() &amp;&amp; actividad.getTipo() != datos.tipo()) {
+            try {
+                validarCupo(actividad.getTipo(), false);
+                validarCupo(datos.tipo(), true);
+            } catch (IllegalStateException ex) {
+                throw new PublicacionInvalidaException("tipo", ex.getMessage());
+            }
+        }
+        actividad.actualizar(datos.habilidad(), datos.nivel(), datos.tipo(), contenido);
+    }
+
+    @Transactional
+    public void cambiarEstado(Long id, boolean activo) {
+        bloquearBanco();
+        var actividad = buscar(id);
+        if (actividad.isActivo() != activo) {
+            validarCupo(actividad.getTipo(), activo);
+            actividad.setActivo(activo);
+        }
+    }
+
+    private void bloquearBanco() {
+        actividades.bloquearPorClaveSemilla(FILA_BLOQUEO).orElseThrow(() -&gt;
+                new IllegalStateException("El banco todavía no está listo. Vuelve a intentarlo."));
+    }
+
+    private void validarCupo(Tipo tipo, boolean activar) {
+        long activas = actividades.countByTipoAndActivoTrue(tipo);
+        if (activar &amp;&amp; activas &gt;= MAXIMO_POR_TIPO) {
+            throw new IllegalStateException("Ya hay cuatro actividades activas de este tipo. Archiva una para liberar un cupo.");
+        }
+        if (!activar &amp;&amp; activas &lt;= MINIMO_POR_TIPO) {
+            throw new IllegalStateException("Mantén al menos dos actividades activas de cada tipo para completar una práctica.");
+        }
+    }
+
+    public Ejercicio validar(Formulario datos) {
+        String consigna = limpio(datos.consigna());
+        String explicacion = limpio(datos.explicacion());
+        String orientacion = limpio(datos.orientacion());
+        String correcta = limpio(datos.correcta());
+        if (datos.tipo() == Tipo.ALTERNATIVA) {
+            List&lt;String&gt; opciones = List.of(limpio(datos.opcionA()), limpio(datos.opcionB()), limpio(datos.opcionC()));
+            if (opciones.stream().anyMatch(String::isBlank)
+                    || opciones.stream().map(Ejercicio::normalizar).distinct().count() != opciones.size()) {
+                throw new PublicacionInvalidaException("opcionA", "Ingresa tres opciones completas y diferentes.");
+            }
+            correcta = correcta.toUpperCase(Locale.ROOT);
+            if (!Ejercicio.ALTERNATIVAS.contains(correcta)) {
+                throw new PublicacionInvalidaException("correcta", "Indica A, B o C como respuesta correcta.");
+            }
+            return new Ejercicio(consigna, opciones, List.of(correcta), explicacion, orientacion);
+        }
+        if (!consigna.contains("___")) {
+            throw new PublicacionInvalidaException("consigna", "Marca la palabra faltante con tres guiones bajos: ___.");
+        }
+        List&lt;String&gt; variantes = limpio(datos.variantes()).lines().map(String::strip)
+                .filter(s -&gt; !Ejercicio.normalizar(s).isBlank()).distinct().toList();
+        if (variantes.stream().anyMatch(s -&gt; s.length() &gt; 120)) {
+            throw new PublicacionInvalidaException("variantes", "Cada variante debe tener hasta 120 caracteres.");
+        }
+        if (Ejercicio.normalizar(correcta).isBlank()) {
+            throw new PublicacionInvalidaException("correcta", "Escribe la palabra correcta.");
+        }
+        List&lt;String&gt; aceptadas = new ArrayList&lt;&gt;();
+        aceptadas.add(correcta);
+        aceptadas.addAll(variantes);
+        return new Ejercicio(consigna, List.of(), aceptadas, explicacion, orientacion);
+    }
+
+    private ActividadFortalecimiento buscar(Long id) { return actividades.findById(id).orElseThrow(); }
+
+    private Ejercicio leerEjercicio(ActividadFortalecimiento actividad) {
+        return json.readValue(actividad.getEjercicioJson(), Ejercicio.class);
+    }
+
+    private VistaActividad vista(ActividadFortalecimiento actividad) {
+        return new VistaActividad(actividad.getId(), actividad.getHabilidad(), actividad.getNivel(), actividad.getTipo(),
+                actividad.isActivo(), leerEjercicio(actividad));
+    }
+
+    private static String limpio(String valor) { return valor == null ? "" : valor.strip(); }
+
+    record ActividadAsignada(Long idBanco, Ejercicio ejercicio) {}
+
+    public record VistaActividad(Long id, Habilidad habilidad, Nivel nivel, Tipo tipo, boolean activo, Ejercicio ejercicio) {}
+
+    public record Formulario(
+            @NotNull(message = "Selecciona una habilidad.") Habilidad habilidad,
+            @NotNull(message = "Selecciona un nivel.") Nivel nivel,
+            @NotNull(message = "Selecciona un tipo.") Tipo tipo,
+            @NotBlank(message = "Ingresa la consigna.") @Size(max = 2000) String consigna,
+            @Size(max = 1000) String opcionA, @Size(max = 1000) String opcionB, @Size(max = 1000) String opcionC,
+            @NotBlank(message = "Ingresa la respuesta correcta.") @Size(max = 120) String correcta,
+            @Size(max = 3000) String variantes,
+            @NotBlank(message = "Ingresa la retroalimentación.") @Size(max = 2000) String explicacion,
+            @Size(max = 1000) String orientacion) {}
+
+    public record Ejercicio(String consigna, List&lt;String&gt; opciones, List&lt;String&gt; aceptadas,
+            String explicacion, String orientacion) {
+        private static final Set&lt;String&gt; ALTERNATIVAS = Set.of("A", "B", "C");
+
+        public boolean esAlternativa() { return !opciones.isEmpty(); }
+
+        boolean configuracionValida() {
+            return !consigna.isBlank() &amp;&amp; !explicacion.isBlank() &amp;&amp; !aceptadas.isEmpty()
+                    &amp;&amp; aceptadas.stream().allMatch(valor -&gt; !normalizar(valor).isBlank())
+                    &amp;&amp; (!esAlternativa() || (opciones.size() == 3 &amp;&amp; opciones.stream().noneMatch(String::isBlank)
+                            &amp;&amp; opciones.stream().distinct().count() == 3
+                            &amp;&amp; aceptadas.size() == 1 &amp;&amp; ALTERNATIVAS.contains(aceptadas.getFirst())));
+        }
+
+        boolean esCorrecta(String respuesta) {
+            if (esAlternativa()) {
+                if (!ALTERNATIVAS.contains(respuesta)) {
+                    throw new IllegalArgumentException("Selecciona una alternativa disponible.");
+                }
+                return aceptadas.contains(respuesta);
+            }
+            String normalizada = normalizar(respuesta);
+            if (normalizada.isBlank()) {
+                throw new IllegalArgumentException("Escribe la palabra que falta.");
+            }
+            return aceptadas.stream().map(Ejercicio::normalizar).anyMatch(normalizada::equals);
+        }
+
+        private static String normalizar(String texto) {
+            return Normalizer.normalize(texto.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
+                    .replaceAll("[\\u0300\\u0301\\u0302\\u0308]", "")
+                    .replaceAll("(?U)\\s+", " ").strip();
+        }
+    }
+}</code></pre></details><details><summary>Contrato · IBancoFortalecimiento.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.text.Normalizer;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import cl.ipss.misionia.entity.ActividadFortalecimiento.Tipo;
+import cl.ipss.misionia.entity.Habilidad;
+import cl.ipss.misionia.entity.PracticaFortalecimiento.Nivel;
+
+public interface IBancoFortalecimiento {
+    void importarBancoInicial();
+
+    List&lt;ActividadAsignada&gt; seleccionar(Habilidad habilidad, Nivel nivel, List&lt;List&lt;ActividadAsignada&gt;&gt; historial);
+
+    List&lt;VistaActividad&gt; listar(Habilidad habilidad, Nivel nivel, Tipo tipo, Boolean activo);
+
+    VistaActividad obtener(Long id);
+
+    Formulario formulario(Long id);
+
+    void guardar(Long id, Formulario datos);
+
+    void cambiarEstado(Long id, boolean activo);
+
+    Ejercicio validar(Formulario datos);
+
+    record ActividadAsignada(Long idBanco, Ejercicio ejercicio) {}
+
+    record VistaActividad(Long id, Habilidad habilidad, Nivel nivel, Tipo tipo, boolean activo, Ejercicio ejercicio) {}
+
+    record Formulario(
+            @NotNull(message = "Selecciona una habilidad.") Habilidad habilidad,
+            @NotNull(message = "Selecciona un nivel.") Nivel nivel,
+            @NotNull(message = "Selecciona un tipo.") Tipo tipo,
+            @NotBlank(message = "Ingresa la consigna.") @Size(max = 2000) String consigna,
+            @Size(max = 1000) String opcionA, @Size(max = 1000) String opcionB, @Size(max = 1000) String opcionC,
+            @NotBlank(message = "Ingresa la respuesta correcta.") @Size(max = 120) String correcta,
+            @Size(max = 3000) String variantes,
+            @NotBlank(message = "Ingresa la retroalimentación.") @Size(max = 2000) String explicacion,
+            @Size(max = 1000) String orientacion) {}
+
+    record Ejercicio(String consigna, List&lt;String&gt; opciones, List&lt;String&gt; aceptadas,
+            String explicacion, String orientacion) {
+        static final Set&lt;String&gt; ALTERNATIVAS = Set.of("A", "B", "C");
+
+        public boolean esAlternativa() { return !opciones.isEmpty(); }
+
+        boolean configuracionValida() {
+            return !consigna.isBlank() &amp;&amp; !explicacion.isBlank() &amp;&amp; !aceptadas.isEmpty()
+                    &amp;&amp; aceptadas.stream().allMatch(valor -&gt; !normalizar(valor).isBlank())
+                    &amp;&amp; (!esAlternativa() || (opciones.size() == 3 &amp;&amp; opciones.stream().noneMatch(String::isBlank)
+                            &amp;&amp; opciones.stream().distinct().count() == 3
+                            &amp;&amp; aceptadas.size() == 1 &amp;&amp; ALTERNATIVAS.contains(aceptadas.getFirst())));
+        }
+
+        boolean esCorrecta(String respuesta) {
+            if (esAlternativa()) {
+                if (!ALTERNATIVAS.contains(respuesta)) {
+                    throw new IllegalArgumentException("Selecciona una alternativa disponible.");
+                }
+                return aceptadas.contains(respuesta);
+            }
+            String normalizada = normalizar(respuesta);
+            if (normalizada.isBlank()) {
+                throw new IllegalArgumentException("Escribe la palabra que falta.");
+            }
+            return aceptadas.stream().map(Ejercicio::normalizar).anyMatch(normalizada::equals);
+        }
+
+        static String normalizar(String texto) {
+            return Normalizer.normalize(texto.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
+                    .replaceAll("[\\u0300\\u0301\\u0302\\u0308]", "")
+                    .replaceAll("(?U)\\s+", " ").strip();
+        }
+    }
+}</code></pre></details><details><summary>Implementación · BancoFortalecimientoImpl.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.io.IOException;
+import java.util.*;
+import java.util.stream.Collectors;
+
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
+import cl.ipss.misionia.entity.ActividadFortalecimiento;
+import cl.ipss.misionia.entity.ActividadFortalecimiento.Tipo;
+import cl.ipss.misionia.entity.Habilidad;
+import cl.ipss.misionia.entity.PracticaFortalecimiento.Nivel;
+import cl.ipss.misionia.repository.ActividadFortalecimientoRepository;
+
+import static cl.ipss.misionia.entity.PracticaFortalecimiento.TOTAL_ACTIVIDADES;
+
+@Service
+public class BancoFortalecimientoImpl implements IBancoFortalecimiento {
+    public static final int MAXIMO_POR_TIPO = 4;
+    private static final int MINIMO_POR_TIPO = TOTAL_ACTIVIDADES / 2;
+    // La semilla permanece disponible como fila de bloqueo aunque el docente la archive.
+    private static final String FILA_BLOQUEO = "RAZONAMIENTO_LOGICO-INICIAL-1";
+    static final Set&lt;String&gt; SELECCION_INICIAL = Set.of(
+            FILA_BLOQUEO, "PENSAMIENTO_CRITICO-INICIAL-1", "RESOLUCION_PROBLEMAS-INTERMEDIO-3",
+            "AUTONOMIA_IA-INICIAL-3", "PENSAMIENTO_CRITICO-INICIAL-2", "VERIFICACION_INFORMACION-INICIAL-2",
+            "RESOLUCION_PROBLEMAS-INTERMEDIO-4", "AUTONOMIA_IA-INICIAL-2");
+
+    private final Map&lt;Habilidad, Map&lt;Nivel, List&lt;Ejercicio&gt;&gt;&gt; banco;
+    private final ActividadFortalecimientoRepository actividades;
+    private final ObjectMapper json;
+
+    public BancoFortalecimientoImpl(ObjectMapper json, ActividadFortalecimientoRepository actividades) throws IOException {
+        this.json = json;
+        this.actividades = actividades;
+        try (var archivo = new ClassPathResource("fortalecimiento/banco.json").getInputStream()) {
+            banco = json.readValue(archivo, new TypeReference&lt;&gt;() {});
+        }
+        for (Habilidad habilidad : Habilidad.values()) {
+            for (Nivel nivel : Nivel.values()) {
+                var ejercicios = banco.getOrDefault(habilidad, Map.of()).getOrDefault(nivel, List.of());
+                if (ejercicios.size() != TOTAL_ACTIVIDADES) {
+                    throw new IllegalStateException("Banco incompleto para " + habilidad + " / " + nivel);
+                }
+                for (int i = 0; i &lt; ejercicios.size(); i++) {
+                    var ejercicio = ejercicios.get(i);
+                    if (ejercicio.esAlternativa() != (i % 2 == 0) || !ejercicio.configuracionValida()) {
+                        throw new IllegalStateException("Actividad inválida para " + habilidad + " / " + nivel);
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
+    @Transactional
+    public void importarBancoInicial() {
+        boolean bancoNuevo = actividades.count() == 0;
+        Set&lt;String&gt; importadas = actividades.findByClaveSemillaIsNotNull().stream()
+                .map(ActividadFortalecimiento::getClaveSemilla).collect(Collectors.toSet());
+        List&lt;ActividadFortalecimiento&gt; pendientes = new ArrayList&lt;&gt;();
+        for (Habilidad habilidad : Habilidad.values()) {
+            for (Nivel nivel : Nivel.values()) {
+                List&lt;Ejercicio&gt; ejercicios = banco.get(habilidad).get(nivel);
+                for (int i = 0; i &lt; ejercicios.size(); i++) {
+                    String clave = habilidad.name() + "-" + nivel.name() + "-" + (i + 1);
+                    if (!importadas.contains(clave)) {
+                        var ejercicio = ejercicios.get(i);
+                        var tipo = ejercicio.esAlternativa() ? Tipo.ALTERNATIVA : Tipo.COMPLETAR;
+                        var actividad = new ActividadFortalecimiento(habilidad, nivel, tipo,
+                                json.writeValueAsString(ejercicio), clave);
+                        actividad.setActivo(bancoNuevo &amp;&amp; SELECCION_INICIAL.contains(clave));
+                        pendientes.add(actividad);
+                    }
+                }
+            }
+        }
+        actividades.saveAll(pendientes);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List&lt;ActividadAsignada&gt; seleccionar(Habilidad habilidad, Nivel nivel, List&lt;List&lt;ActividadAsignada&gt;&gt; historial) {
+        var activas = actividades.findByActivoTrueOrderById();
+        var alternativas = parejas(activas, Tipo.ALTERNATIVA, habilidad, nivel);
+        var escritas = parejas(activas, Tipo.COMPLETAR, habilidad, nivel);
+        var ejercicios = activas.stream().collect(Collectors.toMap(ActividadFortalecimiento::getId, this::leerEjercicio));
+        var usos = new HashMap&lt;Long, Integer&gt;();
+        var repeticiones = new HashMap&lt;Set&lt;Long&gt;, Integer&gt;();
+        Set&lt;Long&gt; anterior = Set.of();
+        for (var ronda : historial) {
+            anterior = idsDeRonda(ronda, ejercicios);
+            anterior.forEach(id -&gt; usos.merge(id, 1, Integer::sum));
+            repeticiones.merge(anterior, 1, Integer::sum);
+        }
+
+        Set&lt;Long&gt; ultimaCombinacion = anterior;
+        // Las parejas están ordenadas por afinidad. Dentro del mismo uso, favorece una combinación menos vista.
+        var elegidas = alternativas.stream()
+                .flatMap(a -&gt; escritas.stream().map(e -&gt; List.of(a.getFirst(), e.getFirst(), a.getLast(), e.getLast())))
+                .min(Comparator.&lt;List&lt;Long&gt;, Boolean&gt;comparing(ids -&gt; ultimaCombinacion.equals(Set.copyOf(ids)))
+                        .thenComparingInt(ids -&gt; ids.stream().mapToInt(id -&gt; usos.getOrDefault(id, 0)).sum())
+                        .thenComparingInt(ids -&gt; repeticiones.getOrDefault(Set.copyOf(ids), 0)))
+                .orElseThrow();
+        return elegidas.stream()
+                .map(id -&gt; new ActividadAsignada(id, orientar(ejercicios.get(id), habilidad, nivel))).toList();
+    }
+
+    private List&lt;List&lt;Long&gt;&gt; parejas(List&lt;ActividadFortalecimiento&gt; activas, Tipo tipo,
+            Habilidad habilidad, Nivel nivel) {
+        var porTipo = new ArrayList&lt;&gt;(activas.stream().filter(a -&gt; a.getTipo() == tipo).toList());
+        if (porTipo.size() &lt; MINIMO_POR_TIPO || porTipo.size() &gt; MAXIMO_POR_TIPO) {
+            throw new IllegalStateException("El banco necesita entre dos y cuatro actividades activas por tipo. "
+                    + "Pide a tu docente que revise el banco de actividades.");
+        }
+        porTipo.sort(Comparator.comparingInt(a -&gt; a.getHabilidad() == habilidad
+                ? (a.getNivel() == nivel ? 0 : 1) : 2));
+        var principal = porTipo.removeFirst();
+        porTipo.sort(Comparator.comparingInt(a -&gt; a.getNivel() == nivel ? 0 : 1));
+        porTipo.addFirst(principal);
+        var pares = new ArrayList&lt;List&lt;Long&gt;&gt;();
+        for (int i = 0; i &lt; porTipo.size() - 1; i++) {
+            for (int j = i + 1; j &lt; porTipo.size(); j++) {
+                pares.add(List.of(porTipo.get(i).getId(), porTipo.get(j).getId()));
+            }
+        }
+        return pares;
+    }
+
+    private Set&lt;Long&gt; idsDeRonda(List&lt;ActividadAsignada&gt; ronda, Map&lt;Long, Ejercicio&gt; activas) {
+        Set&lt;Long&gt; ids = new HashSet&lt;&gt;();
+        for (var asignada : ronda) {
+            if (asignada.idBanco() != null) {
+                ids.add(asignada.idBanco());
+            } else {
+                // Las rondas guardadas antes de la rotación solo conservaban el contenido.
+                var previo = asignada.ejercicio();
+                activas.forEach((id, actual) -&gt; {
+                    if (previo.esAlternativa() == actual.esAlternativa() &amp;&amp; previo.consigna().equals(actual.consigna())) {
+                        ids.add(id);
+                    }
+                });
+            }
+        }
+        return ids;
+    }
+
+    private Ejercicio orientar(Ejercicio ejercicio, Habilidad habilidad, Nivel nivel) {
+        String enfoque = switch (habilidad) {
+            case RAZONAMIENTO_LOGICO -&gt; "Separa lo que sabes de lo que estás suponiendo.";
+            case PENSAMIENTO_CRITICO -&gt; "Pregúntate qué razones sostienen la decisión.";
+            case VERIFICACION_INFORMACION -&gt; "Identifica qué dato podrías comprobar y dónde.";
+            case RESOLUCION_PROBLEMAS -&gt; "Aclara el objetivo y las condiciones antes de elegir.";
+            case AUTONOMIA_IA -&gt; "Decide con tu criterio y piensa cómo justificarlo.";
+        };
+        String inicio = switch (nivel) {
+            case INICIAL -&gt; "Lee la situación con calma. " + enfoque;
+            case INTERMEDIO -&gt; enfoque + " Formula tu propia justificación.";
+            case AVANZADO -&gt; enfoque + " Piensa qué dato cambiaría tu decisión.";
+            case EXPERTO -&gt; enfoque + " Resuelve por tu cuenta y busca un caso donde ese criterio tendría un límite.";
+        };
+        if (nivel == Nivel.INICIAL &amp;&amp; ejercicio.orientacion() != null &amp;&amp; !ejercicio.orientacion().isBlank()) {
+            inicio += " " + ejercicio.orientacion();
+        }
+
+        String reflexion = switch (nivel) {
+            case INICIAL -&gt; "Para tu próxima respuesta: " + enfoque;
+            case INTERMEDIO -&gt; enfoque + " Prueba el mismo criterio en otra situación.";
+            case AVANZADO -&gt; enfoque + " Explica cuándo dejaría de funcionar ese criterio.";
+            case EXPERTO -&gt; enfoque + " Contrasta casos y justifica qué criterio transferirías.";
+        };
+        return new Ejercicio(ejercicio.consigna(), ejercicio.opciones(), ejercicio.aceptadas(),
+                ejercicio.explicacion() + "\n\n" + reflexion, inicio);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List&lt;VistaActividad&gt; listar(Habilidad habilidad, Nivel nivel, Tipo tipo, Boolean activo) {
+        return actividades.filtrar(habilidad, nivel, tipo, activo).stream().map(this::vista).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public VistaActividad obtener(Long id) {
+        return vista(buscar(id));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Formulario formulario(Long id) {
+        var actividad = obtener(id);
+        var e = actividad.ejercicio();
+        return new Formulario(actividad.habilidad(), actividad.nivel(), actividad.tipo(), e.consigna(),
+                e.esAlternativa() ? e.opciones().get(0) : "",
+                e.esAlternativa() ? e.opciones().get(1) : "",
+                e.esAlternativa() ? e.opciones().get(2) : "",
+                e.aceptadas().getFirst(), String.join("\n", e.aceptadas().subList(1, e.aceptadas().size())),
+                e.explicacion(), e.orientacion());
+    }
+
+    @Override
+    @Transactional
+    public void guardar(Long id, Formulario datos) {
+        String contenido = json.writeValueAsString(validar(datos));
+        if (id == null) {
+            var actividad = new ActividadFortalecimiento(datos.habilidad(), datos.nivel(), datos.tipo(), contenido, null);
+            actividad.setActivo(false);
+            actividades.save(actividad);
+            return;
+        }
+        bloquearBanco();
+        var actividad = buscar(id);
+        if (actividad.isActivo() &amp;&amp; actividad.getTipo() != datos.tipo()) {
+            try {
+                validarCupo(actividad.getTipo(), false);
+                validarCupo(datos.tipo(), true);
+            } catch (IllegalStateException ex) {
+                throw new PublicacionInvalidaException("tipo", ex.getMessage());
+            }
+        }
+        actividad.actualizar(datos.habilidad(), datos.nivel(), datos.tipo(), contenido);
+    }
+
+    @Override
+    @Transactional
+    public void cambiarEstado(Long id, boolean activo) {
+        bloquearBanco();
+        var actividad = buscar(id);
+        if (actividad.isActivo() != activo) {
+            validarCupo(actividad.getTipo(), activo);
+            actividad.setActivo(activo);
+        }
+    }
+
+    private void bloquearBanco() {
+        actividades.bloquearPorClaveSemilla(FILA_BLOQUEO).orElseThrow(() -&gt;
+                new IllegalStateException("El banco todavía no está listo. Vuelve a intentarlo."));
+    }
+
+    private void validarCupo(Tipo tipo, boolean activar) {
+        long activas = actividades.countByTipoAndActivoTrue(tipo);
+        if (activar &amp;&amp; activas &gt;= MAXIMO_POR_TIPO) {
+            throw new IllegalStateException("Ya hay cuatro actividades activas de este tipo. Archiva una para liberar un cupo.");
+        }
+        if (!activar &amp;&amp; activas &lt;= MINIMO_POR_TIPO) {
+            throw new IllegalStateException("Mantén al menos dos actividades activas de cada tipo para completar una práctica.");
+        }
+    }
+
+    @Override
+    public Ejercicio validar(Formulario datos) {
+        String consigna = limpio(datos.consigna());
+        String explicacion = limpio(datos.explicacion());
+        String orientacion = limpio(datos.orientacion());
+        String correcta = limpio(datos.correcta());
+        if (datos.tipo() == Tipo.ALTERNATIVA) {
+            List&lt;String&gt; opciones = List.of(limpio(datos.opcionA()), limpio(datos.opcionB()), limpio(datos.opcionC()));
+            if (opciones.stream().anyMatch(String::isBlank)
+                    || opciones.stream().map(Ejercicio::normalizar).distinct().count() != opciones.size()) {
+                throw new PublicacionInvalidaException("opcionA", "Ingresa tres opciones completas y diferentes.");
+            }
+            correcta = correcta.toUpperCase(Locale.ROOT);
+            if (!Ejercicio.ALTERNATIVAS.contains(correcta)) {
+                throw new PublicacionInvalidaException("correcta", "Indica A, B o C como respuesta correcta.");
+            }
+            return new Ejercicio(consigna, opciones, List.of(correcta), explicacion, orientacion);
+        }
+        if (!consigna.contains("___")) {
+            throw new PublicacionInvalidaException("consigna", "Marca la palabra faltante con tres guiones bajos: ___.");
+        }
+        List&lt;String&gt; variantes = limpio(datos.variantes()).lines().map(String::strip)
+                .filter(s -&gt; !Ejercicio.normalizar(s).isBlank()).distinct().toList();
+        if (variantes.stream().anyMatch(s -&gt; s.length() &gt; 120)) {
+            throw new PublicacionInvalidaException("variantes", "Cada variante debe tener hasta 120 caracteres.");
+        }
+        if (Ejercicio.normalizar(correcta).isBlank()) {
+            throw new PublicacionInvalidaException("correcta", "Escribe la palabra correcta.");
+        }
+        List&lt;String&gt; aceptadas = new ArrayList&lt;&gt;();
+        aceptadas.add(correcta);
+        aceptadas.addAll(variantes);
+        return new Ejercicio(consigna, List.of(), aceptadas, explicacion, orientacion);
+    }
+
+    private ActividadFortalecimiento buscar(Long id) { return actividades.findById(id).orElseThrow(); }
+
+    private Ejercicio leerEjercicio(ActividadFortalecimiento actividad) {
+        return json.readValue(actividad.getEjercicioJson(), Ejercicio.class);
+    }
+
+    private VistaActividad vista(ActividadFortalecimiento actividad) {
+        return new VistaActividad(actividad.getId(), actividad.getHabilidad(), actividad.getNivel(), actividad.getTipo(),
+                actividad.isActivo(), leerEjercicio(actividad));
+    }
+
+    private static String limpio(String valor) { return valor == null ? "" : valor.strip(); }
+}</code></pre></details></section>
+<section><h3>FortalecimientoService</h3><details><summary>Antes · FortalecimientoService.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import cl.ipss.misionia.entity.Habilidad;
+import cl.ipss.misionia.entity.IntentoDiagnostico;
+import cl.ipss.misionia.entity.PracticaFortalecimiento;
+import cl.ipss.misionia.entity.PracticaFortalecimiento.Nivel;
+import cl.ipss.misionia.entity.Usuario;
+import cl.ipss.misionia.repository.IntentoDiagnosticoRepository;
+import cl.ipss.misionia.repository.PracticaFortalecimientoRepository;
+import cl.ipss.misionia.repository.UsuarioRepository;
+import cl.ipss.misionia.service.BancoFortalecimiento.ActividadAsignada;
+import cl.ipss.misionia.service.BancoFortalecimiento.Ejercicio;
+
+import static cl.ipss.misionia.entity.PracticaFortalecimiento.PUNTOS_POR_ACIERTO;
+import static cl.ipss.misionia.entity.PracticaFortalecimiento.TOTAL_ACTIVIDADES;
+
+@Service
+public class FortalecimientoService {
+    private final IntentoDiagnosticoService resultados;
+    private final IntentoDiagnosticoRepository diagnosticos;
+    private final PracticaFortalecimientoRepository practicas;
+    private final UsuarioRepository usuarios;
+    private final BancoFortalecimiento banco;
+    private final ObjectMapper json;
+
+    public FortalecimientoService(IntentoDiagnosticoService resultados, IntentoDiagnosticoRepository diagnosticos,
+            PracticaFortalecimientoRepository practicas, UsuarioRepository usuarios,
+            BancoFortalecimiento banco, ObjectMapper json) {
+        this.resultados = resultados;
+        this.diagnosticos = diagnosticos;
+        this.practicas = practicas;
+        this.usuarios = usuarios;
+        this.banco = banco;
+        this.json = json;
+    }
+
+    @Transactional
+    public Estado iniciar(UUID diagnosticoId, String correo) {
+        Usuario propietario = usuarios.findOneByCorreo(correo).orElseThrow();
+        var oficial = resultados.obtenerResultado(diagnosticoId, correo);
+        return practicas.findFirstByDiagnosticoIdAndPropietarioCorreoOrderByRondaDesc(diagnosticoId, correo)
+                .map(this::estado)
+                .orElseGet(() -&gt; {
+                    var indicador = elegirIndicador(oficial);
+                    IntentoDiagnostico diagnostico = diagnosticos.findByIdAndPropietarioCorreo(diagnosticoId, correo)
+                            .orElseThrow();
+                    Habilidad habilidad = habilidadDe(indicador.id());
+                    return guardarPractica(propietario, diagnostico, habilidad, indicador.porcentaje(),
+                            Nivel.paraPorcentaje(indicador.porcentaje()), 1, List.of());
+                });
+    }
+
+    @Transactional(readOnly = true)
+    public Progreso consultarProgreso(UUID diagnosticoId, String correo) {
+        boolean realizada = practicas.existsByDiagnosticoIdAndPropietarioCorreoAndRespuestasIsNotEmpty(
+                diagnosticoId, correo);
+        boolean completada = practicas.findFirstByDiagnosticoIdAndPropietarioCorreoOrderByRondaDesc(
+                diagnosticoId, correo).map(PracticaFortalecimiento::estaCompletada).orElse(false);
+        return new Progreso(realizada, completada);
+    }
+
+    public record Progreso(boolean realizada, boolean completada) {}
+
+    @Transactional(readOnly = true)
+    public Preparacion preparar(UUID diagnosticoId, String correo) {
+        var oficial = resultados.obtenerResultado(diagnosticoId, correo);
+        var indicador = elegirIndicador(oficial);
+        var habilidad = habilidadDe(indicador.id());
+        var nivel = Nivel.paraPorcentaje(indicador.porcentaje());
+        var practica = practicas.findFirstByDiagnosticoIdAndPropietarioCorreoOrderByRondaDesc(diagnosticoId, correo);
+        return new Preparacion(indicador.id(), habilidad.getEtiqueta(), indicador.porcentaje(), nivel.getEtiqueta(),
+                practica.map(PracticaFortalecimiento::cantidadRespondidas).orElse(0),
+                TOTAL_ACTIVIDADES, practica.map(PracticaFortalecimiento::getPuntaje).orElse(0),
+                TOTAL_ACTIVIDADES * PUNTOS_POR_ACIERTO,
+                practica.map(PracticaFortalecimiento::estaCompletada).orElse(false));
+    }
+
+    private static IntentoDiagnosticoService.Indicador elegirIndicador(IntentoDiagnosticoService.Resultado oficial) {
+        return oficial.prioridad() != null ? oficial.prioridad()
+                : oficial.indicadores().stream().filter(i -&gt; i.porcentaje() != null).findFirst().orElseThrow();
+    }
+
+    public record Preparacion(String habilidadId, String habilidad, int porcentajeInicial, String nivel,
+            int respondidas, int totalActividades, int puntaje, int puntajeMaximo, boolean completada) {}
+
+    @Transactional(readOnly = true)
+    public Estado consultar(UUID id, String correo) {
+        return estado(practicas.findByIdAndPropietarioCorreo(id, correo).orElseThrow());
+    }
+
+    @Transactional
+    public Estado responder(UUID id, String correo, int actividad, String respuesta) {
+        PracticaFortalecimiento practica = practicas.findOneByIdAndPropietarioCorreo(id, correo).orElseThrow();
+        int respondidas = practica.cantidadRespondidas();
+        if (actividad &lt;= respondidas) {
+            return estado(practica);
+        }
+        if (actividad != respondidas + 1 || practica.estaCompletada()) {
+            throw new IllegalStateException("Responde primero la actividad que está en curso.");
+        }
+
+        List&lt;Ejercicio&gt; ejercicios = leerActividades(practica);
+        boolean correcta = ejercicios.get(actividad - 1).esCorrecta(respuesta.strip());
+        practica.registrarRespuesta(respuesta.strip(), correcta);
+        return estado(practica, ejercicios);
+    }
+
+    @Transactional
+    public Estado repetir(UUID id, String correo) {
+        Usuario propietario = usuarios.findOneByCorreo(correo).orElseThrow();
+        PracticaFortalecimiento anterior = practicas.findByIdAndPropietarioCorreo(id, correo).orElseThrow();
+        if (!anterior.estaCompletada()) {
+            throw new IllegalStateException("Completa las cuatro actividades antes de repetir.");
+        }
+        var ultima = practicas.findFirstByDiagnosticoIdAndPropietarioCorreoOrderByRondaDesc(
+                anterior.getDiagnostico().getId(), correo).orElseThrow();
+        if (!ultima.getId().equals(id)) {
+            return estado(ultima);
+        }
+        var historial = practicas.findAllByDiagnosticoIdAndPropietarioCorreoOrderByRondaAsc(
+                anterior.getDiagnostico().getId(), correo).stream().map(this::leerAsignadas).toList();
+        return guardarPractica(propietario, anterior.getDiagnostico(), anterior.getHabilidad(),
+                anterior.getPorcentajeInicial(), anterior.getNivel(), anterior.getRonda() + 1, historial);
+    }
+
+    private Estado guardarPractica(Usuario propietario, IntentoDiagnostico diagnostico,
+            Habilidad habilidad, int porcentaje, Nivel nivel, int ronda, List&lt;List&lt;ActividadAsignada&gt;&gt; historial) {
+        var asignadas = banco.seleccionar(habilidad, nivel, historial);
+        var practica = new PracticaFortalecimiento(propietario, diagnostico, habilidad, porcentaje, nivel, ronda,
+                json.writeValueAsString(asignadas));
+        return estado(practicas.save(practica), asignadas.stream().map(ActividadAsignada::ejercicio).toList());
+    }
+
+    private Estado estado(PracticaFortalecimiento practica) {
+        return estado(practica, leerActividades(practica));
+    }
+
+    private List&lt;Ejercicio&gt; leerActividades(PracticaFortalecimiento practica) {
+        return leerAsignadas(practica).stream().map(ActividadAsignada::ejercicio).toList();
+    }
+
+    private List&lt;ActividadAsignada&gt; leerAsignadas(PracticaFortalecimiento practica) {
+        List&lt;JsonNode&gt; asignadas = json.readValue(practica.getActividadesJson(), new TypeReference&lt;&gt;() {});
+        return asignadas.stream().map(nodo -&gt; nodo.has("ejercicio")
+                ? json.treeToValue(nodo, ActividadAsignada.class)
+                : new ActividadAsignada(null, json.treeToValue(nodo, Ejercicio.class))).toList();
+    }
+
+    private Estado estado(PracticaFortalecimiento practica, List&lt;Ejercicio&gt; ejercicios) {
+        int respondidas = practica.cantidadRespondidas();
+        Actividad actividad = null;
+        Retroalimentacion retroalimentacion = null;
+        if (!practica.estaCompletada()) {
+            actividad = actividadVisible(respondidas + 1, ejercicios.get(respondidas));
+        }
+        if (respondidas &gt; 0) {
+            var ultima = practica.ultimaRespuesta();
+            var ejercicio = ejercicios.get(respondidas - 1);
+            retroalimentacion = new Retroalimentacion(respondidas, ultima.esCorrecta(),
+                    ultima.esCorrecta() ? PUNTOS_POR_ACIERTO : 0, ejercicio.explicacion(),
+                    actividadVisible(respondidas, ejercicio), ultima.getRespuesta());
+        }
+        String resultado = practica.estaCompletada() ? switch (practica.getPuntaje()) {
+            case 100 -&gt; "Dominio excelente en esta práctica";
+            case 75 -&gt; "Meta de práctica alcanzada. Puedes avanzar.";
+            default -&gt; "Necesitas seguir practicando";
+        } : null;
+        return new Estado(practica.getId(), practica.getDiagnostico().getId(), practica.getHabilidad().getEtiqueta(), practica.getPorcentajeInicial(),
+                practica.getNivel().getEtiqueta(), practica.getRonda(), respondidas, TOTAL_ACTIVIDADES,
+                practica.getPuntaje(), TOTAL_ACTIVIDADES * PUNTOS_POR_ACIERTO, practica.estaCompletada(),
+                practica.tieneInsignia(), resultado, actividad, retroalimentacion);
+    }
+
+    private static Actividad actividadVisible(int numero, Ejercicio ejercicio) {
+        return new Actividad(numero, ejercicio.consigna(), ejercicio.opciones(), ejercicio.orientacion());
+    }
+
+    private static Habilidad habilidadDe(String indicador) {
+        return switch (indicador) {
+            case "logica" -&gt; Habilidad.RAZONAMIENTO_LOGICO;
+            case "critico" -&gt; Habilidad.PENSAMIENTO_CRITICO;
+            case "verificacion" -&gt; Habilidad.VERIFICACION_INFORMACION;
+            case "resolucion" -&gt; Habilidad.RESOLUCION_PROBLEMAS;
+            case "autonomia" -&gt; Habilidad.AUTONOMIA_IA;
+            default -&gt; throw new IllegalStateException("Indicador de diagnóstico no disponible.");
+        };
+    }
+
+    public record Estado(UUID id, UUID diagnosticoId, String habilidad, int porcentajeInicial, String nivel, int ronda,
+            int respondidas, int totalActividades, int puntaje, int puntajeMaximo, boolean completada,
+            boolean insignia, String resultado, Actividad actividad, Retroalimentacion retroalimentacion) {}
+    public record Actividad(int numero, String consigna, List&lt;String&gt; opciones, String orientacion) {}
+    public record Retroalimentacion(int actividad, boolean correcta, int puntos, String explicacion,
+            Actividad pregunta, String respuesta) {}
+}</code></pre></details><details><summary>Contrato · IFortalecimientoService.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.util.List;
+import java.util.UUID;
+
+public interface IFortalecimientoService {
+    Estado iniciar(UUID diagnosticoId, String correo);
+
+    Progreso consultarProgreso(UUID diagnosticoId, String correo);
+
+    Preparacion preparar(UUID diagnosticoId, String correo);
+
+    Estado consultar(UUID id, String correo);
+
+    Estado responder(UUID id, String correo, int actividad, String respuesta);
+
+    Estado repetir(UUID id, String correo);
+
+    record Progreso(boolean realizada, boolean completada) {}
+
+    record Preparacion(String habilidadId, String habilidad, int porcentajeInicial, String nivel,
+            int respondidas, int totalActividades, int puntaje, int puntajeMaximo, boolean completada) {}
+
+    record Estado(UUID id, UUID diagnosticoId, String habilidad, int porcentajeInicial, String nivel, int ronda,
+            int respondidas, int totalActividades, int puntaje, int puntajeMaximo, boolean completada,
+            boolean insignia, String resultado, Actividad actividad, Retroalimentacion retroalimentacion) {}
+
+    record Actividad(int numero, String consigna, List&lt;String&gt; opciones, String orientacion) {}
+
+    record Retroalimentacion(int actividad, boolean correcta, int puntos, String explicacion,
+            Actividad pregunta, String respuesta) {}
+}</code></pre></details><details><summary>Implementación · FortalecimientoServiceImpl.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import cl.ipss.misionia.entity.Habilidad;
+import cl.ipss.misionia.entity.IntentoDiagnostico;
+import cl.ipss.misionia.entity.PracticaFortalecimiento;
+import cl.ipss.misionia.entity.PracticaFortalecimiento.Nivel;
+import cl.ipss.misionia.entity.Usuario;
+import cl.ipss.misionia.repository.IntentoDiagnosticoRepository;
+import cl.ipss.misionia.repository.PracticaFortalecimientoRepository;
+import cl.ipss.misionia.repository.UsuarioRepository;
+import cl.ipss.misionia.service.IBancoFortalecimiento.ActividadAsignada;
+import cl.ipss.misionia.service.IBancoFortalecimiento.Ejercicio;
+
+import static cl.ipss.misionia.entity.PracticaFortalecimiento.PUNTOS_POR_ACIERTO;
+import static cl.ipss.misionia.entity.PracticaFortalecimiento.TOTAL_ACTIVIDADES;
+
+@Service
+public class FortalecimientoServiceImpl implements IFortalecimientoService {
+    private final IIntentoDiagnosticoService resultados;
+    private final IntentoDiagnosticoRepository diagnosticos;
+    private final PracticaFortalecimientoRepository practicas;
+    private final UsuarioRepository usuarios;
+    private final IBancoFortalecimiento banco;
+    private final ObjectMapper json;
+
+    public FortalecimientoServiceImpl(IIntentoDiagnosticoService resultados, IntentoDiagnosticoRepository diagnosticos,
+            PracticaFortalecimientoRepository practicas, UsuarioRepository usuarios,
+            IBancoFortalecimiento banco, ObjectMapper json) {
+        this.resultados = resultados;
+        this.diagnosticos = diagnosticos;
+        this.practicas = practicas;
+        this.usuarios = usuarios;
+        this.banco = banco;
+        this.json = json;
+    }
+
+    @Override
+    @Transactional
+    public Estado iniciar(UUID diagnosticoId, String correo) {
+        Usuario propietario = usuarios.findOneByCorreo(correo).orElseThrow();
+        var oficial = resultados.obtenerResultado(diagnosticoId, correo);
+        return practicas.findFirstByDiagnosticoIdAndPropietarioCorreoOrderByRondaDesc(diagnosticoId, correo)
+                .map(this::estado)
+                .orElseGet(() -&gt; {
+                    var indicador = elegirIndicador(oficial);
+                    IntentoDiagnostico diagnostico = diagnosticos.findByIdAndPropietarioCorreo(diagnosticoId, correo)
+                            .orElseThrow();
+                    Habilidad habilidad = habilidadDe(indicador.id());
+                    return guardarPractica(propietario, diagnostico, habilidad, indicador.porcentaje(),
+                            Nivel.paraPorcentaje(indicador.porcentaje()), 1, List.of());
+                });
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Progreso consultarProgreso(UUID diagnosticoId, String correo) {
+        boolean realizada = practicas.existsByDiagnosticoIdAndPropietarioCorreoAndRespuestasIsNotEmpty(
+                diagnosticoId, correo);
+        boolean completada = practicas.findFirstByDiagnosticoIdAndPropietarioCorreoOrderByRondaDesc(
+                diagnosticoId, correo).map(PracticaFortalecimiento::estaCompletada).orElse(false);
+        return new Progreso(realizada, completada);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Preparacion preparar(UUID diagnosticoId, String correo) {
+        var oficial = resultados.obtenerResultado(diagnosticoId, correo);
+        var indicador = elegirIndicador(oficial);
+        var habilidad = habilidadDe(indicador.id());
+        var nivel = Nivel.paraPorcentaje(indicador.porcentaje());
+        var practica = practicas.findFirstByDiagnosticoIdAndPropietarioCorreoOrderByRondaDesc(diagnosticoId, correo);
+        return new Preparacion(indicador.id(), habilidad.getEtiqueta(), indicador.porcentaje(), nivel.getEtiqueta(),
+                practica.map(PracticaFortalecimiento::cantidadRespondidas).orElse(0),
+                TOTAL_ACTIVIDADES, practica.map(PracticaFortalecimiento::getPuntaje).orElse(0),
+                TOTAL_ACTIVIDADES * PUNTOS_POR_ACIERTO,
+                practica.map(PracticaFortalecimiento::estaCompletada).orElse(false));
+    }
+
+    private static IIntentoDiagnosticoService.Indicador elegirIndicador(IIntentoDiagnosticoService.Resultado oficial) {
+        return oficial.prioridad() != null ? oficial.prioridad()
+                : oficial.indicadores().stream().filter(i -&gt; i.porcentaje() != null).findFirst().orElseThrow();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Estado consultar(UUID id, String correo) {
+        return estado(practicas.findByIdAndPropietarioCorreo(id, correo).orElseThrow());
+    }
+
+    @Override
+    @Transactional
+    public Estado responder(UUID id, String correo, int actividad, String respuesta) {
+        PracticaFortalecimiento practica = practicas.findOneByIdAndPropietarioCorreo(id, correo).orElseThrow();
+        int respondidas = practica.cantidadRespondidas();
+        if (actividad &lt;= respondidas) {
+            return estado(practica);
+        }
+        if (actividad != respondidas + 1 || practica.estaCompletada()) {
+            throw new IllegalStateException("Responde primero la actividad que está en curso.");
+        }
+
+        List&lt;Ejercicio&gt; ejercicios = leerActividades(practica);
+        boolean correcta = ejercicios.get(actividad - 1).esCorrecta(respuesta.strip());
+        practica.registrarRespuesta(respuesta.strip(), correcta);
+        return estado(practica, ejercicios);
+    }
+
+    @Override
+    @Transactional
+    public Estado repetir(UUID id, String correo) {
+        Usuario propietario = usuarios.findOneByCorreo(correo).orElseThrow();
+        PracticaFortalecimiento anterior = practicas.findByIdAndPropietarioCorreo(id, correo).orElseThrow();
+        if (!anterior.estaCompletada()) {
+            throw new IllegalStateException("Completa las cuatro actividades antes de repetir.");
+        }
+        var ultima = practicas.findFirstByDiagnosticoIdAndPropietarioCorreoOrderByRondaDesc(
+                anterior.getDiagnostico().getId(), correo).orElseThrow();
+        if (!ultima.getId().equals(id)) {
+            return estado(ultima);
+        }
+        var historial = practicas.findAllByDiagnosticoIdAndPropietarioCorreoOrderByRondaAsc(
+                anterior.getDiagnostico().getId(), correo).stream().map(this::leerAsignadas).toList();
+        return guardarPractica(propietario, anterior.getDiagnostico(), anterior.getHabilidad(),
+                anterior.getPorcentajeInicial(), anterior.getNivel(), anterior.getRonda() + 1, historial);
+    }
+
+    private Estado guardarPractica(Usuario propietario, IntentoDiagnostico diagnostico,
+            Habilidad habilidad, int porcentaje, Nivel nivel, int ronda, List&lt;List&lt;ActividadAsignada&gt;&gt; historial) {
+        var asignadas = banco.seleccionar(habilidad, nivel, historial);
+        var practica = new PracticaFortalecimiento(propietario, diagnostico, habilidad, porcentaje, nivel, ronda,
+                json.writeValueAsString(asignadas));
+        return estado(practicas.save(practica), asignadas.stream().map(ActividadAsignada::ejercicio).toList());
+    }
+
+    private Estado estado(PracticaFortalecimiento practica) {
+        return estado(practica, leerActividades(practica));
+    }
+
+    private List&lt;Ejercicio&gt; leerActividades(PracticaFortalecimiento practica) {
+        return leerAsignadas(practica).stream().map(ActividadAsignada::ejercicio).toList();
+    }
+
+    private List&lt;ActividadAsignada&gt; leerAsignadas(PracticaFortalecimiento practica) {
+        List&lt;JsonNode&gt; asignadas = json.readValue(practica.getActividadesJson(), new TypeReference&lt;&gt;() {});
+        return asignadas.stream().map(nodo -&gt; nodo.has("ejercicio")
+                ? json.treeToValue(nodo, ActividadAsignada.class)
+                : new ActividadAsignada(null, json.treeToValue(nodo, Ejercicio.class))).toList();
+    }
+
+    private Estado estado(PracticaFortalecimiento practica, List&lt;Ejercicio&gt; ejercicios) {
+        int respondidas = practica.cantidadRespondidas();
+        Actividad actividad = null;
+        Retroalimentacion retroalimentacion = null;
+        if (!practica.estaCompletada()) {
+            actividad = actividadVisible(respondidas + 1, ejercicios.get(respondidas));
+        }
+        if (respondidas &gt; 0) {
+            var ultima = practica.ultimaRespuesta();
+            var ejercicio = ejercicios.get(respondidas - 1);
+            retroalimentacion = new Retroalimentacion(respondidas, ultima.esCorrecta(),
+                    ultima.esCorrecta() ? PUNTOS_POR_ACIERTO : 0, ejercicio.explicacion(),
+                    actividadVisible(respondidas, ejercicio), ultima.getRespuesta());
+        }
+        String resultado = practica.estaCompletada() ? switch (practica.getPuntaje()) {
+            case 100 -&gt; "Dominio excelente en esta práctica";
+            case 75 -&gt; "Meta de práctica alcanzada. Puedes avanzar.";
+            default -&gt; "Necesitas seguir practicando";
+        } : null;
+        return new Estado(practica.getId(), practica.getDiagnostico().getId(), practica.getHabilidad().getEtiqueta(), practica.getPorcentajeInicial(),
+                practica.getNivel().getEtiqueta(), practica.getRonda(), respondidas, TOTAL_ACTIVIDADES,
+                practica.getPuntaje(), TOTAL_ACTIVIDADES * PUNTOS_POR_ACIERTO, practica.estaCompletada(),
+                practica.tieneInsignia(), resultado, actividad, retroalimentacion);
+    }
+
+    private static Actividad actividadVisible(int numero, Ejercicio ejercicio) {
+        return new Actividad(numero, ejercicio.consigna(), ejercicio.opciones(), ejercicio.orientacion());
+    }
+
+    private static Habilidad habilidadDe(String indicador) {
+        return switch (indicador) {
+            case "logica" -&gt; Habilidad.RAZONAMIENTO_LOGICO;
+            case "critico" -&gt; Habilidad.PENSAMIENTO_CRITICO;
+            case "verificacion" -&gt; Habilidad.VERIFICACION_INFORMACION;
+            case "resolucion" -&gt; Habilidad.RESOLUCION_PROBLEMAS;
+            case "autonomia" -&gt; Habilidad.AUTONOMIA_IA;
+            default -&gt; throw new IllegalStateException("Indicador de diagnóstico no disponible.");
+        };
+    }
+}</code></pre></details></section>
+<section><h3>SeguimientoDocenteService</h3><details><summary>Antes · SeguimientoDocenteService.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.NoSuchElementException;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import cl.ipss.misionia.entity.Habilidad;
+import cl.ipss.misionia.entity.IntentoDiagnostico;
+import cl.ipss.misionia.entity.PracticaFortalecimiento;
+import cl.ipss.misionia.entity.Rol;
+import cl.ipss.misionia.entity.Usuario;
+import cl.ipss.misionia.repository.IntentoDiagnosticoRepository;
+import cl.ipss.misionia.repository.PracticaFortalecimientoRepository;
+import cl.ipss.misionia.repository.UsuarioRepository;
+
+@Service
+@Transactional(readOnly = true)
+public class SeguimientoDocenteService {
+    private final UsuarioRepository usuarios;
+    private final IntentoDiagnosticoRepository intentos;
+    private final PracticaFortalecimientoRepository practicas;
+    private final IntentoDiagnosticoService diagnosticos;
+
+    public SeguimientoDocenteService(UsuarioRepository usuarios, IntentoDiagnosticoRepository intentos,
+            PracticaFortalecimientoRepository practicas, IntentoDiagnosticoService diagnosticos) {
+        this.usuarios = usuarios;
+        this.intentos = intentos;
+        this.practicas = practicas;
+        this.diagnosticos = diagnosticos;
+    }
+
+    public Resumen resumen() {
+        var resultados = intentos.findAllByCompletadoTrueAndPropietarioRolOrderByFechaFinDesc(Rol.ESTUDIANTE).stream()
+                .map(this::resultado).toList();
+        var habilidades = Arrays.stream(Habilidad.values()).map(habilidad -&gt; {
+            var valores = resultados.stream().flatMap(r -&gt; r.indicadores().stream())
+                    .filter(i -&gt; i.nombre().equals(habilidad.getEtiqueta()) &amp;&amp; i.porcentaje() != null)
+                    .mapToInt(IntentoDiagnosticoService.Indicador::porcentaje);
+            return new Barra(habilidad.getEtiqueta(), redondear(valores.average()));
+        }).toList();
+        return new Resumen(usuarios.countByRol(Rol.ESTUDIANTE), resultados.size(), practicas.countByFechaFinIsNotNullAndPropietarioRol(Rol.ESTUDIANTE),
+                redondear(resultados.stream().mapToDouble(this::porcentajeExacto).average()), habilidades);
+    }
+
+    public List&lt;Estudiante&gt; estudiantes() {
+        var ultimos = new LinkedHashMap&lt;Long, IntentoDiagnostico&gt;();
+        for (var intento : intentos.findAllByCompletadoTrueAndPropietarioRolOrderByFechaFinDesc(Rol.ESTUDIANTE)) {
+            ultimos.putIfAbsent(intento.getPropietario().getId(), intento);
+        }
+        var ultimasPracticas = new LinkedHashMap&lt;Long, PracticaFortalecimiento&gt;();
+        for (var practica : practicas.findAllByPropietarioRolOrderByFechaInicioDesc(Rol.ESTUDIANTE)) {
+            ultimasPracticas.putIfAbsent(practica.getPropietario().getId(), practica);
+        }
+        return usuarios.findByRolOrderByNombreAsc(Rol.ESTUDIANTE).stream().map(usuario -&gt; {
+            var intento = ultimos.get(usuario.getId());
+            var practica = ultimasPracticas.get(usuario.getId());
+            return new Estudiante(usuario.getId(), usuario.getNombre(), usuario.getCorreo(),
+                    intento == null ? null : Math.round(porcentajeExacto(resultado(intento))),
+                    practica == null ? null : vistaPractica(practica));
+        }).toList();
+    }
+
+    public Detalle detalle(long id) {
+        var usuario = usuarios.findById(id).filter(u -&gt; u.getRol() == Rol.ESTUDIANTE)
+                .orElseThrow(NoSuchElementException::new);
+        var oficial = intentos.findFirstByPropietarioCorreoAndCompletadoTrueOrderByFechaFinDesc(usuario.getCorreo())
+                .map(this::resultado).orElse(null);
+        var rondas = practicas.findByPropietarioIdOrderByFechaInicioDesc(id).stream()
+                .map(this::vistaPractica).toList();
+        var estudiante = new Estudiante(id, usuario.getNombre(), usuario.getCorreo(),
+                oficial == null ? null : Math.round(porcentajeExacto(oficial)), rondas.isEmpty() ? null : rondas.getFirst());
+        var respuestas = oficial == null ? List.&lt;Respuesta&gt;of() : oficial.respuestas().stream().map(r -&gt; {
+            var desafio = oficial.desafios().stream().filter(d -&gt; d.orden() == r.ordenDesafio()).findFirst();
+            return new Respuesta(r.ordenDesafio(), desafio.map(DesafioPublicado::titulo).orElse(""),
+                    r.opcionSeleccionada(), r.correcta());
+        }).toList();
+        return new Detalle(estudiante, oficial, respuestas, rondas);
+    }
+
+    private IntentoDiagnosticoService.Resultado resultado(IntentoDiagnostico intento) {
+        return diagnosticos.obtenerResultado(intento.getId(), intento.getPropietario().getCorreo());
+    }
+
+    private double porcentajeExacto(IntentoDiagnosticoService.Resultado r) {
+        return 100.0 * r.respuestasCorrectas() / r.respuestas().size();
+    }
+
+    private static Long redondear(java.util.OptionalDouble promedio) {
+        return promedio.isPresent() ? Math.round(promedio.getAsDouble()) : null;
+    }
+
+    private Practica vistaPractica(PracticaFortalecimiento practica) {
+        return new Practica(practica.getHabilidad().getEtiqueta(), practica.getRonda(),
+                practica.cantidadRespondidas(), PracticaFortalecimiento.TOTAL_ACTIVIDADES, practica.getPuntaje(),
+                PracticaFortalecimiento.TOTAL_ACTIVIDADES * PracticaFortalecimiento.PUNTOS_POR_ACIERTO,
+                practica.estaCompletada());
+    }
+
+    public record Barra(String nombre, Long porcentaje) {}
+    public record Resumen(long estudiantes, long diagnosticos, long fortalecimientos, Long promedio, List&lt;Barra&gt; habilidades) {}
+    public record Estudiante(long id, String nombre, String correo, Long diagnostico, Practica practica) {}
+    public record Practica(String habilidad, int ronda, int respondidas, int total, int puntaje, int maximo, boolean completa) {}
+    public record Respuesta(int orden, String titulo, String alternativa, boolean correcta) {}
+    public record Detalle(Estudiante estudiante, IntentoDiagnosticoService.Resultado diagnostico,
+            List&lt;Respuesta&gt; respuestas, List&lt;Practica&gt; practicas) {}
+}</code></pre></details><details><summary>Contrato · ISeguimientoDocenteService.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.util.List;
+
+public interface ISeguimientoDocenteService {
+    Resumen resumen();
+
+    List&lt;Estudiante&gt; estudiantes();
+
+    Detalle detalle(long id);
+
+    record Barra(String nombre, Long porcentaje) {}
+
+    record Resumen(long estudiantes, long diagnosticos, long fortalecimientos, Long promedio, List&lt;Barra&gt; habilidades) {}
+
+    record Estudiante(long id, String nombre, String correo, Long diagnostico, Practica practica) {}
+
+    record Practica(String habilidad, int ronda, int respondidas, int total, int puntaje, int maximo, boolean completa) {}
+
+    record Respuesta(int orden, String titulo, String alternativa, boolean correcta) {}
+
+    record Detalle(Estudiante estudiante, IIntentoDiagnosticoService.Resultado diagnostico,
+            List&lt;Respuesta&gt; respuestas, List&lt;Practica&gt; practicas) {}
+}</code></pre></details><details><summary>Implementación · SeguimientoDocenteServiceImpl.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.NoSuchElementException;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import cl.ipss.misionia.entity.Habilidad;
+import cl.ipss.misionia.entity.IntentoDiagnostico;
+import cl.ipss.misionia.entity.PracticaFortalecimiento;
+import cl.ipss.misionia.entity.Rol;
+import cl.ipss.misionia.entity.Usuario;
+import cl.ipss.misionia.repository.IntentoDiagnosticoRepository;
+import cl.ipss.misionia.repository.PracticaFortalecimientoRepository;
+import cl.ipss.misionia.repository.UsuarioRepository;
+
+@Service
+@Transactional(readOnly = true)
+public class SeguimientoDocenteServiceImpl implements ISeguimientoDocenteService {
+    private final UsuarioRepository usuarios;
+    private final IntentoDiagnosticoRepository intentos;
+    private final PracticaFortalecimientoRepository practicas;
+    private final IIntentoDiagnosticoService diagnosticos;
+
+    public SeguimientoDocenteServiceImpl(UsuarioRepository usuarios, IntentoDiagnosticoRepository intentos,
+            PracticaFortalecimientoRepository practicas, IIntentoDiagnosticoService diagnosticos) {
+        this.usuarios = usuarios;
+        this.intentos = intentos;
+        this.practicas = practicas;
+        this.diagnosticos = diagnosticos;
+    }
+
+    @Override
+    public Resumen resumen() {
+        var resultados = intentos.findAllByCompletadoTrueAndPropietarioRolOrderByFechaFinDesc(Rol.ESTUDIANTE).stream()
+                .map(this::resultado).toList();
+        var habilidades = Arrays.stream(Habilidad.values()).map(habilidad -&gt; {
+            var valores = resultados.stream().flatMap(r -&gt; r.indicadores().stream())
+                    .filter(i -&gt; i.nombre().equals(habilidad.getEtiqueta()) &amp;&amp; i.porcentaje() != null)
+                    .mapToInt(IIntentoDiagnosticoService.Indicador::porcentaje);
+            return new Barra(habilidad.getEtiqueta(), redondear(valores.average()));
+        }).toList();
+        return new Resumen(usuarios.countByRol(Rol.ESTUDIANTE), resultados.size(), practicas.countByFechaFinIsNotNullAndPropietarioRol(Rol.ESTUDIANTE),
+                redondear(resultados.stream().mapToDouble(this::porcentajeExacto).average()), habilidades);
+    }
+
+    @Override
+    public List&lt;Estudiante&gt; estudiantes() {
+        var ultimos = new LinkedHashMap&lt;Long, IntentoDiagnostico&gt;();
+        for (var intento : intentos.findAllByCompletadoTrueAndPropietarioRolOrderByFechaFinDesc(Rol.ESTUDIANTE)) {
+            ultimos.putIfAbsent(intento.getPropietario().getId(), intento);
+        }
+        var ultimasPracticas = new LinkedHashMap&lt;Long, PracticaFortalecimiento&gt;();
+        for (var practica : practicas.findAllByPropietarioRolOrderByFechaInicioDesc(Rol.ESTUDIANTE)) {
+            ultimasPracticas.putIfAbsent(practica.getPropietario().getId(), practica);
+        }
+        return usuarios.findByRolOrderByNombreAsc(Rol.ESTUDIANTE).stream().map(usuario -&gt; {
+            var intento = ultimos.get(usuario.getId());
+            var practica = ultimasPracticas.get(usuario.getId());
+            return new Estudiante(usuario.getId(), usuario.getNombre(), usuario.getCorreo(),
+                    intento == null ? null : Math.round(porcentajeExacto(resultado(intento))),
+                    practica == null ? null : vistaPractica(practica));
+        }).toList();
+    }
+
+    @Override
+    public Detalle detalle(long id) {
+        var usuario = usuarios.findById(id).filter(u -&gt; u.getRol() == Rol.ESTUDIANTE)
+                .orElseThrow(NoSuchElementException::new);
+        var oficial = intentos.findFirstByPropietarioCorreoAndCompletadoTrueOrderByFechaFinDesc(usuario.getCorreo())
+                .map(this::resultado).orElse(null);
+        var rondas = practicas.findByPropietarioIdOrderByFechaInicioDesc(id).stream()
+                .map(this::vistaPractica).toList();
+        var estudiante = new Estudiante(id, usuario.getNombre(), usuario.getCorreo(),
+                oficial == null ? null : Math.round(porcentajeExacto(oficial)), rondas.isEmpty() ? null : rondas.getFirst());
+        var respuestas = oficial == null ? List.&lt;Respuesta&gt;of() : oficial.respuestas().stream().map(r -&gt; {
+            var desafio = oficial.desafios().stream().filter(d -&gt; d.orden() == r.ordenDesafio()).findFirst();
+            return new Respuesta(r.ordenDesafio(), desafio.map(DesafioPublicado::titulo).orElse(""),
+                    r.opcionSeleccionada(), r.correcta());
+        }).toList();
+        return new Detalle(estudiante, oficial, respuestas, rondas);
+    }
+
+    private IIntentoDiagnosticoService.Resultado resultado(IntentoDiagnostico intento) {
+        return diagnosticos.obtenerResultado(intento.getId(), intento.getPropietario().getCorreo());
+    }
+
+    private double porcentajeExacto(IIntentoDiagnosticoService.Resultado r) {
+        return 100.0 * r.respuestasCorrectas() / r.respuestas().size();
+    }
+
+    private static Long redondear(java.util.OptionalDouble promedio) {
+        return promedio.isPresent() ? Math.round(promedio.getAsDouble()) : null;
+    }
+
+    private Practica vistaPractica(PracticaFortalecimiento practica) {
+        return new Practica(practica.getHabilidad().getEtiqueta(), practica.getRonda(),
+                practica.cantidadRespondidas(), PracticaFortalecimiento.TOTAL_ACTIVIDADES, practica.getPuntaje(),
+                PracticaFortalecimiento.TOTAL_ACTIVIDADES * PracticaFortalecimiento.PUNTOS_POR_ACIERTO,
+                practica.estaCompletada());
+    }
+}</code></pre></details></section>
+<section><h3>UsuarioService</h3><details><summary>Antes · UsuarioService.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.Optional;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import cl.ipss.misionia.entity.Rol;
+import cl.ipss.misionia.entity.Usuario;
+import cl.ipss.misionia.repository.UsuarioRepository;
+
+@Service
+public class UsuarioService implements UserDetailsService {
+    private final UsuarioRepository usuarios;
+    private final PasswordEncoder encoder;
+
+    public UsuarioService(UsuarioRepository usuarios, PasswordEncoder encoder) {
+        this.usuarios = usuarios;
+        this.encoder = encoder;
+    }
+
+    @Override
+    public UserDetails loadUserByUsername(String correo) {
+        return usuarios.findByCorreo(normalizarCorreo(correo))
+                .map(usuario -&gt; User.withUsername(usuario.getCorreo()).password(usuario.getClaveHash())
+                        .roles(usuario.getRol().name()).build())
+                .orElseThrow(() -&gt; new UsernameNotFoundException("Credenciales inválidas"));
+    }
+
+    public boolean registrarEstudiante(String nombre, String correo, String clave) {
+        String normalizado = normalizarCorreo(correo);
+        if (usuarios.findByCorreo(normalizado).isPresent()) {
+            return false;
+        }
+        try {
+            guardar(nombre.strip(), normalizado, clave, Rol.ESTUDIANTE);
+            return true;
+        } catch (DataIntegrityViolationException ex) {
+            if (usuarios.findByCorreo(normalizado).isPresent()) {
+                return false;
+            }
+            throw ex;
+        }
+    }
+
+    public void crearDocenteInicial(String correo, String clave) {
+        String normalizado = normalizarCorreo(correo);
+        var existente = usuarios.findByCorreo(normalizado);
+        if (existente.isPresent()) {
+            if (existente.get().getRol() != Rol.DOCENTE) {
+                throw new IllegalStateException("El correo del docente inicial ya pertenece a un estudiante.");
+            }
+            return;
+        }
+        if (usuarios.existsByRol(Rol.DOCENTE)) {
+            throw new IllegalStateException("Ya existe una cuenta docente inicial.");
+        }
+        guardar("Docente", normalizado, clave, Rol.DOCENTE);
+    }
+
+    public Optional&lt;String&gt; buscarNombrePorCorreo(String correo) {
+        return usuarios.buscarNombrePorCorreo(correo);
+    }
+
+    public static String normalizarCorreo(String correo) {
+        return correo.strip().toLowerCase(Locale.ROOT);
+    }
+
+    public static boolean claveValida(String clave) {
+        return clave != null &amp;&amp; !clave.isBlank() &amp;&amp; clave.length() &gt;= 8
+                &amp;&amp; clave.getBytes(StandardCharsets.UTF_8).length &lt;= 72;
+    }
+
+    private void guardar(String nombre, String correo, String clave, Rol rol) {
+        if (!claveValida(clave)) {
+            throw new IllegalArgumentException("La contraseña debe tener al menos 8 caracteres y ocupar como máximo 72 bytes.");
+        }
+        usuarios.saveAndFlush(new Usuario(nombre, correo, encoder.encode(clave), rol));
+    }
+}</code></pre></details><details><summary>Contrato · IUsuarioService.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.util.Optional;
+
+public interface IUsuarioService {
+    boolean registrarEstudiante(String nombre, String correo, String clave);
+
+    void crearDocenteInicial(String correo, String clave);
+
+    Optional&lt;String&gt; buscarNombrePorCorreo(String correo);
+}</code></pre></details><details><summary>Implementación · UsuarioServiceImpl.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.util.Locale;
+import java.util.Optional;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import cl.ipss.misionia.entity.Rol;
+import cl.ipss.misionia.entity.Usuario;
+import cl.ipss.misionia.repository.UsuarioRepository;
+
+@Service
+public class UsuarioServiceImpl implements IUsuarioService, UserDetailsService {
+    private final UsuarioRepository usuarios;
+    private final PasswordEncoder encoder;
+
+    public UsuarioServiceImpl(UsuarioRepository usuarios, PasswordEncoder encoder) {
+        this.usuarios = usuarios;
+        this.encoder = encoder;
+    }
+
+    @Override
+    public UserDetails loadUserByUsername(String correo) {
+        return usuarios.findByCorreo(normalizarCorreo(correo))
+                .map(usuario -&gt; User.withUsername(usuario.getCorreo()).password(usuario.getClaveHash())
+                        .roles(usuario.getRol().name()).build())
+                .orElseThrow(() -&gt; new UsernameNotFoundException("Credenciales inválidas"));
+    }
+
+    @Override
+    public boolean registrarEstudiante(String nombre, String correo, String clave) {
+        String normalizado = normalizarCorreo(correo);
+        if (usuarios.findByCorreo(normalizado).isPresent()) {
+            return false;
+        }
+        try {
+            guardar(nombre.strip(), normalizado, clave, Rol.ESTUDIANTE);
+            return true;
+        } catch (DataIntegrityViolationException ex) {
+            if (usuarios.findByCorreo(normalizado).isPresent()) {
+                return false;
+            }
+            throw ex;
+        }
+    }
+
+    @Override
+    public void crearDocenteInicial(String correo, String clave) {
+        String normalizado = normalizarCorreo(correo);
+        var existente = usuarios.findByCorreo(normalizado);
+        if (existente.isPresent()) {
+            if (existente.get().getRol() != Rol.DOCENTE) {
+                throw new IllegalStateException("El correo del docente inicial ya pertenece a un estudiante.");
+            }
+            return;
+        }
+        if (usuarios.existsByRol(Rol.DOCENTE)) {
+            throw new IllegalStateException("Ya existe una cuenta docente inicial.");
+        }
+        guardar("Docente", normalizado, clave, Rol.DOCENTE);
+    }
+
+    @Override
+    public Optional&lt;String&gt; buscarNombrePorCorreo(String correo) {
+        return usuarios.buscarNombrePorCorreo(correo);
+    }
+
+    private static String normalizarCorreo(String correo) {
+        return correo.strip().toLowerCase(Locale.ROOT);
+    }
+
+    private void guardar(String nombre, String correo, String clave, Rol rol) {
+        if (!PoliticaClave.esValida(clave)) {
+            throw new IllegalArgumentException("La contraseña debe tener al menos 8 caracteres y ocupar como máximo 72 bytes.");
+        }
+        usuarios.saveAndFlush(new Usuario(nombre, correo, encoder.encode(clave), rol));
+    }
+}</code></pre></details></section>
+</section>
+<section>
+<h2>Resultados de la etapa</h2>
+<table><thead><tr><th scope="col">Etapa</th><th scope="col">Pruebas ejecutadas</th><th scope="col">Resultado</th></tr></thead><tbody>
+<tr><td>CampusService</td><td>10</td><td>Aprobadas</td></tr>
+<tr><td>DesafioService</td><td>2</td><td>Aprobadas</td></tr>
+<tr><td>IntentoDiagnosticoService</td><td>12</td><td>Aprobadas</td></tr>
+<tr><td>BancoFortalecimiento</td><td>5</td><td>Aprobadas</td></tr>
+<tr><td>FortalecimientoService</td><td>14</td><td>Aprobadas</td></tr>
+<tr><td>SeguimientoDocenteService</td><td>2</td><td>Aprobadas</td></tr>
+<tr><td>UsuarioService</td><td>1</td><td>Aprobadas</td></tr>
+</tbody></table>
+<p>La ejecución final aprobó las 18 pruebas de regresión y tres verificaciones nuevas. Cubrió la resolución de beans, los metadatos transaccionales, el inicio de sesión por HTTP con ambos roles, el campus, el CRUD docente y la exportación PDF. Las pruebas previas cubren la concurrencia, la protección de datos por propietario y el diagnóstico y fortalecimiento completos.</p>
+<details><summary>Salida final de Maven Surefire</summary><pre><code>[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.26 s -- in cl.ipss.misionia.MisionIaApplicationTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.374 s -- in cl.ipss.misionia.service.BancoFortalecimientoTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.438 s -- in cl.ipss.misionia.service.CampusServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.799 s -- in cl.ipss.misionia.service.FortalecimientoServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.367 s -- in cl.ipss.misionia.service.InterfacesServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.150 s -- in cl.ipss.misionia.service.SeguridadDiagnosticoTest
+[INFO] Tests run: 21, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS</code></pre></details>
+<p>El inicio de sesión se comprobó con cuentas de prueba en una H2 en memoria y un servidor HTTP local de puerto aleatorio. En el puerto 8081 se verificó el arranque con la base H2 aislada de diagnóstico y la redirección del campus sin sesión. La comprobación con cuentas de la base del 8081 queda disponible para revisión manual.</p>
+<p>Durante la migración hubo un fallo de acceso al caché del compilador y un fallo de compilación incremental. La verificación por etapas continuó con acceso a la caché Maven y salidas de compilación independientes. La ejecución final completó todas las pruebas.</p>
+</section>
+</main></body></html>

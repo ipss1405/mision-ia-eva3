@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${registro != null ? 'Registro de explorador | Misión IA' : 'Iniciar sesión | Misión IA'}">Misión IA</title>
+    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="/css/acceso.css">
+    <link rel="stylesheet" href="/css/control-acceso.css">
+    <link rel="stylesheet" href="/css/registro-explorador.css" th:if="${registro != null}">
+    <script src="/js/acceso.js" defer></script>
+</head>
+<body class="acceso control-acceso" th:classappend="${registro != null} ? 'registro-explorador'">
+    <header class="control-cabecera">
+        <a href="/" class="enlace-inicio">← Volver al inicio</a>
+    </header>
+    <div class="control-identidad">
+        <p class="control-marca">Misión IA</p>
+        <p class="control-protocolo">Protocolo Despertar</p>
+    </div>
+    <main class="acceso-layout">
+        <section class="acceso-panel" aria-labelledby="accesoTitulo">
+            <span class="control-candado" th:if="${registro == null}" aria-hidden="true">&#x1F512;</span>
+            <span class="control-candado control-usuario" th:if="${registro != null}" aria-hidden="true"><svg class="registro-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3.5"/><path d="M2.5 21v-2a4.5 4.5 0 0 1 4.5-4.5h4m7 0v7m-3.5-3.5h7"/></svg></span>
+            <h1 id="accesoTitulo" th:text="${registro != null ? 'REGISTRO DE EXPLORADOR' : 'CONTROL DE ACCESO'}">CONTROL DE ACCESO</h1>
+            <p class="acceso-lead" th:text="${registro != null ? 'Crea tu identidad para ingresar a la estación' : 'Identifícate para ingresar a la estación'}"></p>
+
+            <div th:if="${registro == null}">
+                <p class="acceso-aviso" role="status" th:if="${param.registrado != null}">Cuenta creada. Ya puedes iniciar sesión.</p>
+                <p class="acceso-aviso" role="status" th:if="${param.sesion != null}">Tu sesión ya no está activa. Vuelve a iniciar sesión.</p>
+                <p class="acceso-error" role="alert" th:if="${param.error != null}">El correo o la contraseña son incorrectos.</p>
+                <form th:action="@{/login}" method="post" class="acceso-form">
+                    <label for="loginCorreo">Correo electrónico</label>
+                    <input id="loginCorreo" name="correo" type="email" autocomplete="username" required maxlength="254">
+                    <label for="loginClave">Contraseña</label>
+                    <div class="acceso-clave">
+                        <input id="loginClave" name="password" type="password" autocomplete="current-password" required maxlength="72">
+                        <button type="button" data-mostrar-clave="loginClave" aria-controls="loginClave" aria-pressed="false" hidden>Mostrar</button>
+                    </div>
+                    <button class="btn-primary" type="submit">Autorizar acceso</button>
+                </form>
+                <p class="acceso-alternativa"><a class="acceso-secundario" th:href="@{/registro}">Crear cuenta</a></p>
+            </div>
+
+            <div th:if="${registro != null}">
+                <form th:action="@{/registro}" th:object="${registro}" method="post" class="acceso-form">
+                    <label for="nombre">Nombre completo</label>
+                    <div class="registro-campo">                         <svg class="registro-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M4.5 21v-2a4 4 0 0 1 4-4h7a4 4 0 0 1 4 4v2z"/></svg>                         <input type="text" th:field="*{nombre}" autocomplete="name" required maxlength="120" aria-describedby="errorNombre">
+                    </div>
+                    <small class="acceso-error" id="errorNombre" th:errors="*{nombre}"></small>
+                    <label for="correo">Correo electrónico</label>
+                    <div class="registro-campo">                         <svg class="registro-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>                         <input type="email" th:field="*{correo}" autocomplete="email" required maxlength="254" aria-describedby="errorCorreo">
+                    </div>
+                    <small class="acceso-error" id="errorCorreo" th:errors="*{correo}"></small>
+                    <label for="clave">Contraseña</label>
+                    <div class="registro-campo registro-campo-clave">                         <svg class="registro-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></svg>                         <input id="clave" name="clave" type="password" autocomplete="new-password" required minlength="8" maxlength="72" aria-describedby="ayudaClave errorClave">
+                        <button class="registro-ojo" type="button" data-mostrar-clave="clave" aria-label="Visibilidad de la contraseña" aria-controls="clave" aria-pressed="false" hidden>Mostrar</button>
+                    </div>
+                    <small id="ayudaClave">Usa al menos 8 caracteres.</small>
+                    <small class="acceso-error" id="errorClave" th:errors="*{clave}"></small>
+                    <label for="confirmacion">Confirmación de contraseña</label>
+                    <div class="registro-campo registro-campo-clave">                         <svg class="registro-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v5c0 5 3.4 8.3 8 10 4.6-1.7 8-5 8-10V6z"/><path d="m9 12 2 2 4-4"/></svg>                         <input id="confirmacion" name="confirmacion" type="password" autocomplete="new-password" required minlength="8" maxlength="72" aria-describedby="errorConfirmacion">
+                        <button class="registro-ojo" type="button" data-mostrar-clave="confirmacion" aria-label="Visibilidad de la confirmación de contraseña" aria-controls="confirmacion" aria-pressed="false" hidden>Mostrar</button>
+                    </div>
+                    <small class="acceso-error" id="errorConfirmacion" th:errors="*{confirmacion}"></small>
+                    <button class="btn-primary" type="submit">Crear cuenta</button>
+                </form>
+                <p class="acceso-alternativa">¿Ya tienes una cuenta? <a class="acceso-secundario" th:href="@{/login}">Iniciar sesión</a></p>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

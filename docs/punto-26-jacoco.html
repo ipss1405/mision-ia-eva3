@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Punto 26 · Cobertura JaCoCo · Misión IA EVA 3</title>
+<style>
+html { color-scheme: dark; }
+body { margin: 2rem auto; width: min(62rem, calc(100% - 2rem)); background: #0b2530; color: #edf7f5; font: 1rem/1.6 system-ui, sans-serif; }
+h1, h2, a { color: #9fffea; }
+code { overflow-wrap: anywhere; color: #ffbf69; }
+pre, .tabla { overflow-x: auto; }
+pre { padding: 1rem; background: #061820; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .4rem .65rem; border-bottom: 1px solid #37616a; text-align: left; }
+</style>
+</head>
+<body>
+<main>
+<h1>Punto 26 · Cobertura JaCoCo</h1>
+<p>JaCoCo 0.8.14 instrumenta el proceso de pruebas mediante <code>prepare-agent</code> y genera dos informes al ejecutar <code>.\mvnw.cmd -o -B test</code>. La versión es compatible con Java 21 y la ejecución comprobó su funcionamiento con Spring Boot 4.1.2. <a href="https://www.jacoco.org/jacoco/trunk/doc/changes.html">Historial oficial de JaCoCo</a></p>
+<p>Evidencia archivada de la ejecución consolidada del 10 de diciembre de 2026:</p>
+<ul><li>Proyecto completo: <a href="evidencias/27-lighthouse/jacoco/jacoco.xml">jacoco.xml</a> y <a href="evidencias/27-lighthouse/jacoco/jacoco.csv">jacoco.csv</a>.</li><li>Servicios: <a href="evidencias/27-lighthouse/jacoco/jacoco-servicios.xml">jacoco-servicios.xml</a> y <a href="evidencias/27-lighthouse/jacoco/jacoco-servicios.csv">jacoco-servicios.csv</a>.</li></ul>
+<p>Maven genera HTML, XML y CSV bajo <code>target/site</code>. Una corrida posterior puede cambiar esos archivos. Las cifras de esta página proceden del XML archivado.</p>
+<p>El informe de la capa incluye todo el paquete <code>service</code> y el servicio de Biblioteca digital. La tabla siguiente usa los contadores de clase del XML. Agrupa las diez clases anotadas con <code>@Service</code> y muestra <code>AuditorDocente</code>, un componente de apoyo, en una fila separada.</p>
+<div class="tabla"><table><caption>Resultados de la ejecución aislada de 65 pruebas</caption>
+<thead><tr><th scope="col">Clase</th><th scope="col">Líneas cubiertas</th><th scope="col">Instrucciones cubiertas</th></tr></thead>
+<tbody><tr><th scope="row"><code>ApunteService</code></th><td>23/23 (100,00 %)</td><td>152/152 (100,00 %)</td></tr>
+<tr><th scope="row"><code>BancoFortalecimientoImpl</code></th><td>195/210 (92,86 %)</td><td>1283/1406 (91,25 %)</td></tr>
+<tr><th scope="row"><code>CampusServiceImpl</code></th><td>12/12 (100,00 %)</td><td>66/66 (100,00 %)</td></tr>
+<tr><th scope="row"><code>DesafioServiceImpl</code></th><td>133/142 (93,66 %)</td><td>699/746 (93,70 %)</td></tr>
+<tr><th scope="row"><code>FortalecimientoServiceImpl</code></th><td>84/95 (88,42 %)</td><td>475/548 (86,68 %)</td></tr>
+<tr><th scope="row"><code>HistorialAuditoriaServiceImpl</code></th><td>10/10 (100,00 %)</td><td>54/58 (93,10 %)</td></tr>
+<tr><th scope="row"><code>IntentoDiagnosticoServiceImpl</code></th><td>136/141 (96,45 %)</td><td>964/998 (96,59 %)</td></tr>
+<tr><th scope="row"><code>RegistroCambiosDocentes</code></th><td>10/10 (100,00 %)</td><td>38/38 (100,00 %)</td></tr>
+<tr><th scope="row"><code>SeguimientoDocenteServiceImpl</code></th><td>66/68 (97,06 %)</td><td>483/510 (94,71 %)</td></tr>
+<tr><th scope="row"><code>UsuarioServiceImpl</code></th><td>24/33 (72,73 %)</td><td>108/146 (73,97 %)</td></tr></tbody>
+<tfoot><tr><th scope="row">Total de servicios</th><td>693/744 (93,15 %)</td><td>4322/4668 (92,59 %)</td></tr></tfoot>
+</table></div>
+<h2>Componente de apoyo</h2>
+<div class="tabla"><table><thead><tr><th scope="col">Clase</th><th scope="col">Líneas cubiertas</th><th scope="col">Instrucciones cubiertas</th></tr></thead><tbody><tr><th scope="row"><code>AuditorDocente</code></th><td>17/18 (94,44 %)</td><td>86/90 (95,56 %)</td></tr></tbody></table></div>
+<p><strong>Conclusión.</strong> Los diez servicios superan el mínimo del 50 % por clase en ambas métricas. <code>ApunteService</code> pasó de 0 a 23 líneas cubiertas de 23 con las pruebas del servicio. La cobertura de líneas e instrucciones mide código ejecutado. El informe también permite revisar ramas pendientes.</p>
+<p><a href="punto-25-pruebas-automatizadas.html">Punto 25 · Pruebas automatizadas</a></p>
+</main>
+</body>
+</html>

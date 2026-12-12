@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resumen | Misión IA</title>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/docente-eva3.css">
+<link rel="stylesheet" href="/css/seguimiento-docente.css">
+
+</head>
+<body class="pagina-docente pagina-seguimiento">
+<aside th:replace="~{admin/menu :: menu('resumen')}"></aside>
+<main class="admin-layout">
+    <header class="admin-cabecera"><h1>Centro de control docente</h1></header>
+    <dl class="seguimiento-metricas">
+        <div class="admin-panel"><dt>Estudiantes registrados</dt><dd th:text="${resumen.estudiantes}"></dd></div>
+        <div class="admin-panel"><dt>Diagnósticos completados</dt><dd th:text="${resumen.diagnosticos}"></dd></div>
+        <div class="admin-panel"><dt>Fortalecimientos realizados</dt><dd th:text="${resumen.fortalecimientos}"></dd></div>
+        <div class="admin-panel"><dt>Promedio de aciertos</dt><dd th:text="${resumen.promedio == null} ? 'Sin datos' : |${resumen.promedio} %|"></dd></div>
+    </dl>
+    <section class="admin-panel seguimiento-panel">
+        <h2>Desempeño general por habilidad</h2>
+        <ul class="seguimiento-habilidades">
+            <li th:each="h : ${resumen.habilidades}">
+                <span th:text="${h.nombre}"></span>
+                <strong th:text="${h.porcentaje == null} ? 'Sin evidencia' : |${h.porcentaje} %|"></strong>
+                <progress th:if="${h.porcentaje != null}" max="100" th:value="${h.porcentaje}" th:aria-label="${h.nombre}"></progress>
+            </li>
+        </ul>
+        <p class="seguimiento-nota">Promedios de diagnósticos completados. Cada habilidad considera solo resultados con evidencia.</p>
+    </section>
+</main>
+</body>
+</html>

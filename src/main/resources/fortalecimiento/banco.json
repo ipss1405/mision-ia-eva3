@@ -1,0 +1,132 @@
+{
+  "RAZONAMIENTO_LOGICO": {
+    "INICIAL": [
+      {"consigna":"El registro indica que Mateo llegó tarde. La IA dice que fue porque no le interesa la clase. ¿Qué está comprobado?","opciones":["No le interesa la clase.","Llegó tarde.","Olvidó poner la alarma."],"aceptadas":["B"],"explicacion":"El registro prueba el retraso. La causa requeriría otros datos.","orientacion":"Separa lo que está escrito de lo que podrías suponer."},
+      {"consigna":"Completa la oración. «Que Mateo llegó tarde es un ___ porque aparece en el registro».","opciones":[],"aceptadas":["dato","hecho"],"explicacion":"Un dato observado se distingue de una interpretación de sus causas.","orientacion":"Separa lo que está escrito de lo que podrías suponer."},
+      {"consigna":"Todas las entregas de abril se enviaron en PDF. La tarea de Sara se entregó en abril. ¿Qué se deduce?","opciones":["Se envió en PDF.","Sara la terminó primero.","La tarea era de Historia."],"aceptadas":["A"],"explicacion":"La entrega de Sara cumple la condición de la regla.","orientacion":"Separa lo que está escrito de lo que podrías suponer."},
+      {"consigna":"Completa la oración. «Lo que se deduce a partir de ciertos datos es una ___».","opciones":[],"aceptadas":["conclusión","inferencia","deducción"],"explicacion":"Una conclusión se justifica con los datos que la anteceden.","orientacion":"Separa lo que está escrito de lo que podrías suponer."}
+    ],
+    "INTERMEDIO": [
+      {"consigna":"Quienes usan agenda entregan más tareas en un grupo. ¿Qué muestran esos datos?","opciones":["La agenda causa la mejora.","Sin agenda nunca se entrega.","Existe una asociación."],"aceptadas":["C"],"explicacion":"Una asociación por sí sola no establece qué causa el resultado."},
+      {"consigna":"Completa la oración. «Que dos hechos coincidan no prueba que uno sea la ___ del otro».","opciones":[],"aceptadas":["causa"],"explicacion":"Para atribuir una causa hay que descartar otras explicaciones."},
+      {"consigna":"Para certificar un taller hay que asistir y entregar un trabajo. Julia solo ha asistido. ¿Qué se concluye?","opciones":["Ya cumple la regla.","Todavía le falta un requisito.","La asistencia no cuenta."],"aceptadas":["B"],"explicacion":"La regla requiere tanto asistencia como entrega."},
+      {"consigna":"Completa la oración. «Un ejemplo que contradice una afirmación universal se llama ___».","opciones":[],"aceptadas":["contraejemplo","contra ejemplo"],"explicacion":"Un solo caso que no cumpla la regla refuta una afirmación universal."}
+    ],
+    "AVANZADO": [
+      {"consigna":"Si un texto pasa la revisión, se publica. Un texto se publicó. ¿Eso demuestra que pasó la revisión?","opciones":["Sí, necesariamente.","No, podría haber otra vía de publicación.","No, demuestra que falló la revisión."],"aceptadas":["B"],"explicacion":"La regla dice que aprobar basta para publicar; no establece que sea la única vía."},
+      {"consigna":"Completa la oración. «Un argumento cuya conclusión se sigue necesariamente de sus premisas es lógicamente ___».","opciones":[],"aceptadas":["válido"],"explicacion":"La validez describe la relación entre las premisas y la conclusión."},
+      {"consigna":"El uso de una app coincidió con notas bajas y pruebas más difíciles. ¿Qué ayuda a distinguir ambas influencias?","opciones":["El color de la app.","La marca de los teléfonos.","Comparar pruebas de dificultad similar con y sin la app."],"aceptadas":["C"],"explicacion":"Una comparación equivalente ayuda a separar el efecto de la app del efecto de la dificultad."},
+      {"consigna":"Completa la oración. «Una variable que influye en ambos hechos puede introducir ___ en la interpretación».","opciones":[],"aceptadas":["sesgo","confusión"],"explicacion":"Omitir una causa común puede distorsionar la relación observada."}
+    ],
+    "EXPERTO": [
+      {"consigna":"Todos los tutores son monitores. Ningún monitor trabaja de noche. ¿Qué se deduce?","opciones":["Ningún tutor trabaja de noche.","Algunos tutores trabajan de noche.","Quien no trabaja de noche es tutor."],"aceptadas":["A"],"explicacion":"Los tutores pertenecen a un grupo excluido del turno nocturno."},
+      {"consigna":"Completa la oración. «Si A implica B y se observa que B es falso, A tiene que ser ___».","opciones":[],"aceptadas":["falso","falsa"],"explicacion":"Si A garantizara B, observar que B no ocurrió descarta A."},
+      {"consigna":"Cada integrante aprobó al menos una de dos pruebas. Luis no aprobó la primera. ¿Qué se sigue?","opciones":["Aprobó las dos.","Aprobó la segunda.","Todo el grupo aprobó la segunda."],"aceptadas":["B"],"explicacion":"Para cumplir la regla, Luis debe haber aprobado la segunda."},
+      {"consigna":"Completa la oración. «Una conclusión que va más allá de los datos depende de un ___ que conviene explicitar».","opciones":[],"aceptadas":["supuesto","presupuesto"],"explicacion":"Una premisa adicional se debe identificar y comprobar antes de aceptar la conclusión."}
+    ]
+  },
+  "PENSAMIENTO_CRITICO": {
+    "INICIAL": [
+      {"consigna":"Una respuesta de IA suena convincente. ¿Qué conviene revisar antes de creerla?","opciones":["El largo de sus palabras.","Las razones y la evidencia.","La cantidad de exclamaciones."],"aceptadas":["B"],"explicacion":"La seguridad con que se presenta una idea no demuestra que sea correcta.","orientacion":"Busca qué razones sostienen la afirmación."},
+      {"consigna":"Completa la oración. «Para justificar una afirmación se necesita ___ que la apoye».","opciones":[],"aceptadas":["evidencia","prueba"],"explicacion":"Las pruebas permiten evaluar si la afirmación tiene respaldo.","orientacion":"Busca qué razones sostienen la afirmación."},
+      {"consigna":"Una persona recomienda una app porque mostró lo que aprendió. Otra dice que la app es popular. ¿Qué es más informativo?","opciones":["Revisar qué aprendió la primera y cómo lo comprobó.","Contar los seguidores de la app.","Aceptar ambas opiniones como demostración."],"aceptadas":["A"],"explicacion":"Un resultado verificable aporta más información que la popularidad.","orientacion":"Busca qué razones sostienen la afirmación."},
+      {"consigna":"Completa la oración. «La idea que un argumento intenta defender es su ___».","opciones":[],"aceptadas":["conclusión","tesis"],"explicacion":"Distinguir la conclusión permite revisar qué razones la sostienen.","orientacion":"Busca qué razones sostienen la afirmación."}
+    ],
+    "INTERMEDIO": [
+      {"consigna":"La IA solo resume opiniones favorables a una medida. ¿Cómo mejorar la evaluación?","opciones":["Añadir adjetivos.","Eliminar el contexto.","Comparar razones a favor y en contra."],"aceptadas":["C"],"explicacion":"Considerar puntos de vista distintos evita una lectura unilateral."},
+      {"consigna":"Completa la oración. «Una creencia que un argumento da por cierta sin nombrarla es un ___».","opciones":[],"aceptadas":["supuesto","presupuesto"],"explicacion":"Un supuesto no explícito puede cambiar la fuerza del argumento."},
+      {"consigna":"Un anuncio dice que nueve de diez personas prefieren su curso. ¿Qué importa para evaluarlo?","opciones":["El tipo de letra.","Cómo se eligió y preguntó a esas personas.","El número de palabras del anuncio."],"aceptadas":["B"],"explicacion":"La composición de la muestra y la pregunta afectan lo que podemos concluir."},
+      {"consigna":"Completa la oración. «Buscar solo información que coincide conmigo puede producir un ___ de confirmación».","opciones":[],"aceptadas":["sesgo"],"explicacion":"El sesgo de confirmación favorece lo que ya creemos."}
+    ],
+    "AVANZADO": [
+      {"consigna":"Se usa un estudio de universitarios para recomendar una rutina a escolares. ¿Qué supuesto debes revisar?","opciones":["Que esos grupos son comparables para esta recomendación.","Que las páginas están numeradas.","Que el título es breve."],"aceptadas":["A"],"explicacion":"Trasladar una recomendación supone que las diferencias entre grupos no cambian el efecto."},
+      {"consigna":"Completa la oración. «Extender una conclusión a todos a partir de dos ejemplos es una ___ apresurada».","opciones":[],"aceptadas":["generalización"],"explicacion":"Una generalización necesita evidencia pertinente y suficiente."},
+      {"consigna":"Un informe detalla su muestra y otro solo incluye un testimonio. ¿Cómo compararlos?","opciones":["Elegir el más emotivo.","Tratar ambos como igualmente firmes.","Evaluar qué pruebas sostienen cada conclusión."],"aceptadas":["C"],"explicacion":"La conclusión debe corresponder a la calidad y al alcance de la evidencia."},
+      {"consigna":"Completa la oración. «Para evaluar mi idea comparo evidencia favorable con la que la ___».","opciones":[],"aceptadas":["contradice","refuta","cuestiona"],"explicacion":"Buscar evidencia en contra ayuda a poner a prueba una conclusión."}
+    ],
+    "EXPERTO": [
+      {"consigna":"Una medida mejora el promedio, pero perjudica a un grupo pequeño. ¿Qué evaluación aporta más?","opciones":["Desechar todos los promedios.","Revisar la distribución y a quién afecta la medida.","Aplicarla solo por la mejora promedio."],"aceptadas":["B"],"explicacion":"El promedio no muestra por sí solo los efectos en cada grupo."},
+      {"consigna":"Completa la oración. «Buscar resultados contrarios ayuda a reducir el ___ de confirmación».","opciones":[],"aceptadas":["sesgo"],"explicacion":"Buscar deliberadamente otras pruebas reduce las conclusiones selectivas."},
+      {"consigna":"La IA afirma: «O adoptamos la propuesta completa o nada mejora». ¿Qué pregunta la pone a prueba?","opciones":["¿Cómo cambiamos su título?","¿Quién afirmó eso primero?","¿Hay una solución parcial o una combinación viable?"],"aceptadas":["C"],"explicacion":"Explorar opciones intermedias pone a prueba el supuesto de que solo hay dos caminos."},
+      {"consigna":"Completa la oración. «Si la evidencia admite varias explicaciones, una conclusión prudente reconoce la ___».","opciones":[],"aceptadas":["incertidumbre","duda"],"explicacion":"Reconocer la incertidumbre comunica los límites de la evidencia."}
+    ]
+  },
+  "VERIFICACION_INFORMACION": {
+    "INICIAL": [
+      {"consigna":"La IA indica que la biblioteca cierra a las seis. ¿Dónde compruebas su horario?","opciones":["En un meme antiguo.","En la página oficial de la biblioteca.","En otra respuesta de la misma IA."],"aceptadas":["B"],"explicacion":"La biblioteca publica el horario y su vigencia.","orientacion":"Piensa cómo podrías comprobar directamente la información."},
+      {"consigna":"Completa la oración. «El lugar del que procede un dato se llama su ___».","opciones":[],"aceptadas":["fuente","origen","procedencia"],"explicacion":"Identificar el origen permite comprobar qué dice realmente la fuente.","orientacion":"Piensa cómo podrías comprobar directamente la información."},
+      {"consigna":"Te envían una captura sin fecha sobre un nuevo horario. ¿Qué haces antes de compartirla?","opciones":["Consultar el aviso oficial vigente.","Compartirla si parece creíble.","Cambiarle el título y compartirla."],"aceptadas":["A"],"explicacion":"Consultar el aviso vigente evita difundir información desactualizada.","orientacion":"Piensa cómo podrías comprobar directamente la información."},
+      {"consigna":"Completa la oración. «Para saber si un aviso sigue vigente, revisa su ___ de publicación».","opciones":[],"aceptadas":["fecha"],"explicacion":"La fecha ayuda a distinguir un aviso actual de uno antiguo.","orientacion":"Piensa cómo podrías comprobar directamente la información."}
+    ],
+    "INTERMEDIO": [
+      {"consigna":"Una noticia afirma que el aprendizaje mejoró un 20 %. ¿Qué necesitas verificar?","opciones":["La cantidad de comentarios.","Otro titular que repita el dato.","El estudio original y qué se midió."],"aceptadas":["C"],"explicacion":"La cifra se interpreta con las condiciones y la medida que describe el estudio."},
+      {"consigna":"Completa la oración. «Un estudio que presenta sus propios datos es una fuente ___».","opciones":[],"aceptadas":["primaria","original"],"explicacion":"Una fuente primaria permite comprobar el origen directo de los datos."},
+      {"consigna":"Tres blogs citan la misma nota sin enlace. ¿Cómo verificas lo que dicen?","opciones":["Contarlos como tres confirmaciones.","Rastrear la nota y buscar confirmación independiente.","Elegir el más popular."],"aceptadas":["B"],"explicacion":"Copiar la misma nota no constituye evidencia independiente."},
+      {"consigna":"Completa la oración. «Una referencia verificable permite ___ la fuente».","opciones":[],"aceptadas":["consultar","localizar","encontrar","rastrear"],"explicacion":"Una referencia permite llegar al original y comprobar su contenido."}
+    ],
+    "AVANZADO": [
+      {"consigna":"Una nota atribuye a todo Chile los resultados de una encuesta comunal. ¿Qué verificas?","opciones":["Muestra, cobertura y selección de participantes.","Color del gráfico.","Cantidad de imágenes."],"aceptadas":["A"],"explicacion":"La forma de elegir la muestra determina qué población puede representar."},
+      {"consigna":"Completa la oración. «Para entender “aumentó un 30 %” hay que conocer la ___ inicial».","opciones":[],"aceptadas":["base","medición","referencia"],"explicacion":"Un porcentaje de cambio debe identificar el valor o condición de referencia."},
+      {"consigna":"La IA cita un artículo cuyo título no aparece en la revista. ¿Qué haces?","opciones":["Cambiarle el autor.","Publicar la cita igualmente.","Buscar en el catálogo y marcarla como no verificada hasta encontrarla."],"aceptadas":["C"],"explicacion":"No conviene usar una cita hasta comprobar que existe y respalda la afirmación."},
+      {"consigna":"Completa la oración. «Dos noticias que copian el mismo origen no ofrecen fuentes ___».","opciones":[],"aceptadas":["independientes"],"explicacion":"Dos publicaciones pueden depender de un solo origen."}
+    ],
+    "EXPERTO": [
+      {"consigna":"Dos tablas oficiales dan totales distintos. ¿Qué verificas primero?","opciones":["Cuál cifra es mayor.","Versión, fecha de corte y definiciones.","El promedio de los dos totales."],"aceptadas":["B"],"explicacion":"Hay que comparar datos que cubran el mismo periodo y usen definiciones equivalentes."},
+      {"consigna":"Completa la oración. «Identificar la versión de la base permite ___ el análisis».","opciones":[],"aceptadas":["reproducir","replicar","repetir"],"explicacion":"Registrar versiones y método permite que otros comprueben el resultado."},
+      {"consigna":"Un titular dice que el efecto ocurrió en todos los casos, pero algunos no se midieron. ¿Qué publicas?","opciones":["El titular original.","Que los casos sin medición prueban el efecto.","En qué casos se midió y cuál es el alcance real."],"aceptadas":["C"],"explicacion":"La afirmación debe limitarse a la evidencia disponible."},
+      {"consigna":"Completa la oración. «Al comparar tasas comprueba que el ___ con que se dividió el número de casos sea comparable».","opciones":[],"aceptadas":["denominador","divisor"],"explicacion":"Una tasa depende del grupo o de la unidad que se usó como referencia."}
+    ]
+  },
+  "RESOLUCION_PROBLEMAS": {
+    "INICIAL": [
+      {"consigna":"Un equipo tiene $5.000 para comprar materiales. ¿Qué aclara antes de elegir?","opciones":["Necesidades y presupuesto.","El título del informe.","Quién tiene el celular más nuevo."],"aceptadas":["A"],"explicacion":"Primero se identifica la necesidad y el dinero disponible.","orientacion":"Reconoce la necesidad y las condiciones antes de elegir."},
+      {"consigna":"Completa la oración. «El dinero disponible para resolver una necesidad se llama ___».","opciones":[],"aceptadas":["presupuesto"],"explicacion":"El presupuesto indica cuánto puede gastar el equipo.","orientacion":"Reconoce la necesidad y las condiciones antes de elegir."},
+      {"consigna":"Hay que trasladar carteles y va a llover. ¿Qué sirve mejor?","opciones":["Dejarlos afuera.","Usar una bolsa impermeable.","Llevar solo las etiquetas."],"aceptadas":["B"],"explicacion":"La bolsa protege los carteles durante el traslado.","orientacion":"Reconoce la necesidad y las condiciones antes de elegir."},
+      {"consigna":"Completa la oración. «Una condición que limita las soluciones posibles es una ___».","opciones":[],"aceptadas":["restricción","limitación"],"explicacion":"Identificar restricciones evita propuestas inaplicables.","orientacion":"Reconoce la necesidad y las condiciones antes de elegir."}
+    ],
+    "INTERMEDIO": [
+      {"consigna":"Dos tareas son independientes y la tercera requiere ambas. ¿Qué plan ahorra tiempo?","opciones":["Empezar por la tercera.","Hacerlas sin coordinar.","Repartir las dos primeras y esperar para iniciar la tercera."],"aceptadas":["C"],"explicacion":"La coordinación respeta las dependencias y aprovecha el trabajo paralelo."},
+      {"consigna":"Completa la oración. «Un aspecto como el costo o el tiempo, utilizado para comparar propuestas, es un ___».","opciones":[],"aceptadas":["criterio","indicador"],"explicacion":"Un criterio ayuda a justificar la elección."},
+      {"consigna":"Una propuesta es barata, pero necesita internet y el lugar no tiene señal. ¿Qué haces?","opciones":["Adoptarla porque es barata.","Buscar una opción sin internet dentro del presupuesto.","Ignorar la falta de señal."],"aceptadas":["B"],"explicacion":"La alternativa debe ajustarse a las restricciones decisivas."},
+      {"consigna":"Completa la oración. «Una prueba pequeña permite detectar un ___ antes de aplicar una solución».","opciones":[],"aceptadas":["problema","error","fallo","riesgo"],"explicacion":"Probar primero a pequeña escala reduce el costo de un problema."}
+    ],
+    "AVANZADO": [
+      {"consigna":"Una propuesta es más rápida, pero expone calificaciones privadas. ¿Qué enfoque sirve?","opciones":["Comparar tiempos entre opciones que protejan los datos.","Usar la más rápida.","Publicar los datos para ahorrar tiempo."],"aceptadas":["A"],"explicacion":"La privacidad es una restricción, y la velocidad se puede optimizar sin vulnerarla."},
+      {"consigna":"Completa la oración. «Antes de elegir conviene acordar qué ___ se usarán para comparar alternativas».","opciones":[],"aceptadas":["criterios","factores"],"explicacion":"Acordar criterios ayuda a evitar elecciones arbitrarias."},
+      {"consigna":"La conexión del aula suele fallar. ¿Cómo reduces el riesgo de una exposición en línea?","opciones":["Cambiar el color de las diapositivas.","Pedirle a la IA una presentación más larga.","Preparar una copia local y comprobar que abre."],"aceptadas":["C"],"explicacion":"Una copia local probada permite seguir aun sin conexión."},
+      {"consigna":"Completa la oración. «Una condición que debe cumplirse antes de que otra tarea empiece es una ___».","opciones":[],"aceptadas":["dependencia","precondición","condición"],"explicacion":"Reconocer dependencias permite organizar el orden del trabajo."}
+    ],
+    "EXPERTO": [
+      {"consigna":"Un proyecto funcionó en una sala y se quiere extender a treinta. ¿Qué haces primero?","opciones":["Aplicarlo de inmediato.","Probarlo en contextos distintos y definir cómo medir el éxito.","Cambiar el nombre del proyecto."],"aceptadas":["B"],"explicacion":"Una prueba en varios contextos permite detectar límites antes de la ampliación."},
+      {"consigna":"Completa la oración. «Un plan alternativo para cuando falla el principal es un plan de ___».","opciones":[],"aceptadas":["contingencia","respaldo"],"explicacion":"Preparar una alternativa reduce el impacto de un imprevisto."},
+      {"consigna":"Una solución es más barata, pero depende de un permiso con fecha incierta. ¿Qué comparas?","opciones":["Solo el precio inicial.","Solo el orden de llegada.","Costo, riesgo y consecuencias del retraso."],"aceptadas":["C"],"explicacion":"La propuesta más barata puede costar más si impide cumplir el plazo."},
+      {"consigna":"Completa la oración. «Un cambio reversible se puede ___ si la prueba no funciona».","opciones":[],"aceptadas":["revertir","deshacer","retirar"],"explicacion":"La reversibilidad permite intentar una solución con menos consecuencias."}
+    ]
+  },
+  "AUTONOMIA_IA": {
+    "INICIAL": [
+      {"consigna":"Debes escribir una opinión propia. ¿Qué ayuda de IA mantiene tu participación?","opciones":["Pedirle que escriba todo.","Pedirle preguntas para ordenar tus ideas.","Entregar la respuesta de IA sin leerla."],"aceptadas":["B"],"explicacion":"Las preguntas apoyan la construcción de tus propias razones.","orientacion":"Usa la ayuda para pensar y conserva tu decisión."},
+      {"consigna":"Completa la oración. «La IA sirve de apoyo, pero la decisión final queda bajo tu ___».","opciones":[],"aceptadas":["responsabilidad","criterio"],"explicacion":"Tú decides y te responsabilizas por lo que entregas.","orientacion":"Usa la ayuda para pensar y conserva tu decisión."},
+      {"consigna":"La IA obtuvo una respuesta distinta de la tuya. ¿Qué conviene hacer?","opciones":["Comparar las razones antes de elegir.","Cambiar tu respuesta automáticamente.","Copiar ambas sin revisar."],"aceptadas":["A"],"explicacion":"Comparar las razones permite corregir con criterio propio.","orientacion":"Usa la ayuda para pensar y conserva tu decisión."},
+      {"consigna":"Completa la oración. «Antes de entregar un texto sugerido por IA debes ___ su contenido».","opciones":[],"aceptadas":["revisar","verificar","comprobar"],"explicacion":"La revisión permite detectar errores y conservar tu voz.","orientacion":"Usa la ayuda para pensar y conserva tu decisión."}
+    ],
+    "INTERMEDIO": [
+      {"consigna":"¿Qué instrucción a la IA ayuda a que aprendas para una exposición?","opciones":["Dame algo para memorizar sin investigar.","Decide la conclusión por mí.","Hazme preguntas para comprobar qué entiendo."],"aceptadas":["C"],"explicacion":"Responder con palabras propias permite descubrir qué falta practicar."},
+      {"consigna":"Completa la oración. «Cuando debes declarar el uso de IA conviene ___ en qué parte te ayudó».","opciones":[],"aceptadas":["informar","indicar","explicar","declarar"],"explicacion":"Describir la ayuda hace visible qué trabajo hiciste tú."},
+      {"consigna":"La IA propone tres ideas para un proyecto. ¿Qué parte requiere tu criterio?","opciones":["El color con que salen.","Elegir la idea y justificarla.","Aceptar siempre la primera."],"aceptadas":["B"],"explicacion":"La elección y la justificación deben responder a tus objetivos."},
+      {"consigna":"Completa la oración. «Si no entiendo un paso sugerido por IA, pido una ___ y compruebo el razonamiento».","opciones":[],"aceptadas":["explicación","aclaración","justificación"],"explicacion":"Entender los pasos ayuda a evaluar la propuesta."}
+    ],
+    "AVANZADO": [
+      {"consigna":"La conclusión de IA contradice tus apuntes. ¿Qué muestra autonomía?","opciones":["Contrastar ambas con la evidencia y redactar tu conclusión.","Copiar lo que suene más formal.","Ignorar los apuntes."],"aceptadas":["A"],"explicacion":"Tu conclusión debe poder justificarse con evidencia."},
+      {"consigna":"Completa la oración. «Antes de adoptar una recomendación de IA, primero la ___».","opciones":[],"aceptadas":["evalúo","analizo","verifico","reviso"],"explicacion":"Evaluar la recomendación ayuda a decidir si corresponde a tu propósito."},
+      {"consigna":"Debes defender un método sugerido por IA sin usar la herramienta. ¿Cómo te preparas?","opciones":["Memorizar su texto.","Leer el historial durante la defensa.","Explicar tus decisiones a partir de la evidencia y sus límites."],"aceptadas":["C"],"explicacion":"Para defender el método tienes que entender por qué sirve y dónde puede fallar."},
+      {"consigna":"Completa la oración. «Usar IA de apoyo no traslada a la herramienta la ___ por lo que entregas».","opciones":[],"aceptadas":["responsabilidad"],"explicacion":"Quien entrega el trabajo debe poder justificar su contenido."}
+    ],
+    "EXPERTO": [
+      {"consigna":"Con evidencia incompleta, la IA te ofrece una lista ordenada de opciones. ¿Cómo decides?","opciones":["Aplicas la primera automáticamente.","Fijas criterios, revisas premisas y justificas tu decisión.","Pides listas hasta que coincidan contigo."],"aceptadas":["B"],"explicacion":"Usar criterios explícitos te permite aprovechar la ayuda sin ceder la decisión."},
+      {"consigna":"Completa la oración. «Registra la ayuda recibida y las decisiones tomadas con tu propio ___».","opciones":[],"aceptadas":["criterio","juicio","razonamiento"],"explicacion":"Registrar aportes y decisiones muestra qué parte del proceso controlaste."},
+      {"consigna":"La IA agiliza tu proyecto, pero ya no puedes explicar cómo llegaste a la solución. ¿Qué cambias?","opciones":["Mantener el proceso por rapidez.","Ocultar los pasos que no entiendes.","Recuperar comprobaciones y explicar cómo validas el resultado."],"aceptadas":["C"],"explicacion":"La rapidez no sustituye comprender y defender la solución."},
+      {"consigna":"Completa la oración. «Deja por escrito los ___ con que aceptas o descartas una sugerencia de IA».","opciones":[],"aceptadas":["criterios","motivos","argumentos"],"explicacion":"Hacer explícitos los criterios permite revisar y justificar decisiones."}
+    ]
+  }
+}

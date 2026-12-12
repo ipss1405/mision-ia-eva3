@@ -1,0 +1,311 @@
+body.portada-eva3 {
+    --petroleo: #0B2530;
+    --menta: #28D9B4;
+    --ambar: #FFBF69;
+    --blanco: #EDF7F5;
+    display: block;
+    padding: 0;
+    background: var(--petroleo);
+    color: var(--blanco);
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+.portada-eva3 .despertar-escena {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    min-height: max(550px, 100svh);
+    background: #071c26;
+}
+
+.portada-eva3 .despertar-fondo,
+.portada-eva3 .despertar-escena::before,
+.portada-eva3 .despertar-escena::after {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.portada-eva3 .despertar-fondo {
+    z-index: -3;
+    object-fit: cover;
+    object-position: center 50%;
+}
+
+.portada-eva3 .despertar-escena::before {
+    content: "";
+    z-index: -2;
+    background: linear-gradient(180deg, #061821f0 0%, #061821a6 24%, transparent 49%, #071c2626 70%, #071c26c9 100%);
+}
+
+.portada-eva3 .despertar-escena::after {
+    content: "";
+    z-index: -1;
+    background: radial-gradient(ellipse at 50% 52%, #28d9b421, transparent 50%);
+    animation: despertar-luz 9s ease-in-out infinite alternate;
+}
+
+.portada-eva3 .despertar-cabecera {
+    position: relative;
+    inset: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px clamp(18px, 4.5vw, 72px);
+    border-bottom: 1px solid #edf7f52b;
+}
+
+.portada-eva3 .despertar-marca {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--blanco);
+    font-size: .9rem;
+    font-weight: 800;
+    letter-spacing: .16em;
+    text-decoration: none;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.portada-eva3 .despertar-emblema {
+    width: 29px;
+    aspect-ratio: 1;
+    border: 1px solid var(--menta);
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--menta) 0 17%, transparent 21% 43%, #28d9b46b 46% 49%, transparent 54%);
+    box-shadow: 0 0 15px #28d9b43d;
+}
+
+.portada-eva3 .despertar-accesos {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px 10px;
+}
+
+.portada-eva3 .despertar-accesos a,
+.portada-eva3 .despertar-accesos .sesion-cierre button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    color: var(--blanco);
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    font-size: .82rem;
+    font-weight: 650;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.portada-eva3 .despertar-accesos .despertar-registro,
+.portada-eva3 .despertar-accesos .sesion-cierre button {
+    border-color: #28d9b477;
+    background: #0b2530a6;
+}
+
+.portada-eva3 .despertar-accesos a:hover,
+.portada-eva3 .despertar-accesos .sesion-cierre button:hover {
+    color: var(--menta);
+    border-color: var(--menta);
+}
+
+.portada-eva3 .despertar-mision {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(12px, 2.5vh, 22px);
+    padding: clamp(26px, 6vh, 62px) 16px 24px;
+    text-align: center;
+}
+
+.portada-eva3 .despertar-titulo {
+    animation: despertar-titulo .85s ease-out both;
+}
+
+.portada-eva3 h1 {
+    margin: 0;
+    font-size: clamp(3.36rem, 9.44vw, 9.2rem);
+    font-weight: 900;
+    line-height: .88;
+    letter-spacing: -.055em;
+    text-transform: uppercase;
+    text-shadow: 0 4px 24px #031018, 0 0 56px #28d9b438;
+}
+
+.portada-eva3 .despertar-subtitulo {
+    margin: 14px 0 0;
+    color: #9FFFEA;
+    font-size: clamp(.85rem, 2.1vw, 1.65rem);
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: .17em;
+    text-transform: uppercase;
+    text-shadow: 0 2px 9px #031018d9;
+}
+.portada-eva3 .despertar-iniciar {
+    position: absolute;
+    left: 18%;
+    bottom: clamp(40px, 15vh, 140px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    min-height: 55px;
+    padding: 0 24px;
+    border: 1px solid #ffe0ae;
+    border-radius: 7px;
+    background: var(--ambar);
+    color: #16262a;
+    box-shadow: 0 0 28px #ffbf6959, 0 8px 25px #06162299;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.portada-eva3 .despertar-iniciar:hover {
+    background: #ffdaa6;
+}
+
+.portada-eva3 .despertar-guia {
+    position: relative;
+}
+
+.portada-eva3 .despertar-nia {
+    display: block;
+    width: auto;
+    height: clamp(190px, 40vh, 340px);
+    filter: drop-shadow(0 0 19px #28d9b460);
+}
+
+.portada-eva3 #escucharPresentacionNia {
+    position: absolute;
+    top: 14%;
+    left: 88%;
+    transform: translateY(-50%);
+    min-height: 44px;
+    padding: 0 8px;
+    border: 1px solid #28d9b48c;
+    border-radius: 5px;
+    background: #0b2530e6;
+    color: var(--blanco);
+    font: inherit;
+    font-size: .7rem;
+    font-weight: 650;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.portada-eva3 #escucharPresentacionNia:hover {
+    border-color: var(--menta);
+    color: var(--menta);
+}
+
+.portada-eva3 :is(a, button):focus-visible {
+    outline: 2px solid var(--menta);
+    outline-offset: 4px;
+}
+
+@keyframes despertar-titulo {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes despertar-luz {
+    from { opacity: .25; }
+    to { opacity: 1; }
+}
+
+@media (max-width: 700px) {
+    .portada-eva3 h1 {
+        font-size: clamp(2.4rem, 14vw, 3.36rem);
+    }
+
+    .portada-eva3 .despertar-escena {
+        min-height: 100svh;
+    }
+
+    .portada-eva3 .despertar-fondo {
+        inset: auto 0 0;
+        height: calc(100% - 85px);
+        object-position: 50% 50%;
+    }
+
+    .portada-eva3 .despertar-escena::before {
+        background: linear-gradient(180deg, #071c26 5%, #071c26d9 18%, #071c2655 40%, transparent 58%, #071c2666 78%, #071c26e8 100%);
+    }
+
+    .portada-eva3 .despertar-cabecera {
+        padding: 9px 14px;
+        gap: 4px;
+    }
+
+    .portada-eva3 .despertar-marca {
+        gap: 6px;
+        font-size: .7rem;
+        letter-spacing: .07em;
+    }
+
+    .portada-eva3 .despertar-emblema {
+        width: 22px;
+    }
+
+    .portada-eva3 .despertar-accesos {
+        gap: 4px;
+    }
+
+    .portada-eva3 .despertar-accesos a,
+    .portada-eva3 .despertar-accesos .sesion-cierre button {
+        padding: 0 7px;
+        font-size: .75rem;
+    }
+
+    .portada-eva3 .despertar-mision {
+        gap: clamp(20px, 4vh, 36px);
+        padding: 32px 12px 26px;
+    }
+
+    .portada-eva3 .despertar-nia {
+        width: min(40vw, 178px);
+        height: auto;
+        max-height: 265px;
+        object-fit: contain;
+        object-position: bottom;
+    }
+
+    .portada-eva3 #escucharPresentacionNia {
+        left: calc(100% - 4px);
+        width: 44px;
+        padding: 0;
+        font-size: 1rem;
+    }
+
+    .portada-eva3 .despertar-voz-texto {
+        display: none;
+    }
+
+    .portada-eva3 .despertar-iniciar {
+        position: static;
+        align-self: flex-start;
+        margin-top: auto;
+        margin-left: 12px;
+        gap: 8px;
+        min-height: 50px;
+        padding: 0 12px;
+        font-size: .86rem;
+        white-space: nowrap;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .portada-eva3 .despertar-titulo,
+    .portada-eva3 .despertar-escena::after {
+        animation: none;
+    }
+}

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Punto 25 · Pruebas automatizadas · Misión IA EVA 3</title>
+<style>
+html { color-scheme: dark; }
+body { margin: 2rem auto; width: min(62rem, calc(100% - 2rem)); background: #0b2530; color: #edf7f5; font: 1rem/1.6 system-ui, sans-serif; }
+h1, h2, a { color: #9fffea; }
+code { overflow-wrap: anywhere; color: #ffbf69; }
+pre, .tabla { overflow-x: auto; }
+pre { padding: 1rem; background: #061820; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .4rem .65rem; border-bottom: 1px solid #37616a; text-align: left; }
+</style>
+</head>
+<body>
+<main>
+<h1>Punto 25 · Pruebas automatizadas</h1>
+<p>El 10 de diciembre de 2026, la suite consolidada de EVA 3 registró <strong>65 pruebas aprobadas, 0 fallidas, 0 con errores y 0 omitidas</strong>. Maven Surefire ejecutó JUnit con Java 21 y Spring Boot 4.1.2.</p>
+<h2>Configuración MongoDB sin DNS externo</h2>
+<p>El controlador MongoDB consultaba el registro TXT de <code>atlas.example.test</code> al interpretar una URI <code>mongodb+srv</code>. La prueba usa el analizador real <code>ConnectionString</code> con un cliente DNS de prueba que aporta <code>authSource=admin</code>. Verifica la aceptación de la configuración válida y el rechazo de TLS deshabilitado, validación de hostname deshabilitada, ausencia de credenciales, base incorrecta y conexión sin SRV. En ejecución normal, la aplicación conserva el analizador y el resolvedor predeterminados del controlador.</p>
+<h2>Ambientes aislados</h2>
+<p>Las pruebas relacionales usaron H2 en memoria. La prueba de persistencia de Biblioteca usó MongoDB Community portátil 8.0.38 en <code>127.0.0.1:27028</code>, con un directorio de datos nuevo bajo <code>target</code> y la base <code>misionia_biblioteca_test</code>. Se aplicó el inicializador existente. La prueba comprobó inserción, búsqueda, paginación, edición, archivado, recuperación y acceso entre propietarios. La colección quedó con cero documentos y se confirmó el cierre del proceso MongoDB.</p>
+<p>Las cuatro pruebas nuevas de <code>ApunteServiceTest</code> comprueban la normalización, la asignación de propietario, los filtros, las operaciones de archivo y el rechazo de cuentas o apuntes no disponibles.</p>
+<p>El <a href="punto-31-biblioteca-local.html">punto 31</a> documenta 11 pruebas específicas posteriores. Las ejecuciones se mantienen separadas.</p>
+<h2>Reproducir con PowerShell</h2>
+<p>Con MongoDB portátil escuchando solo en un puerto local libre y un directorio de datos exclusivo de pruebas, ejecutar lo siguiente. <code>$mongosh</code> debe identificar el ejecutable portátil.</p>
+<pre><code>$env:SPRING_PROFILES_ACTIVE = 'test'
+$env:SPRING_DATASOURCE_URL = 'jdbc:h2:mem:eva3_pruebas_25_26'
+$env:SPRING_DATASOURCE_DRIVER_CLASS_NAME = 'org.h2.Driver'
+$env:SPRING_DATASOURCE_USERNAME = 'sa'
+$env:SPRING_DATASOURCE_PASSWORD = ''
+$env:MISIONIA_DOCENTE_CORREO = ''
+$env:MISIONIA_DOCENTE_CLAVE = ''
+$env:MISIONIA_MONGO_TEST_URI = 'mongodb://127.0.0.1:27028/misionia_biblioteca_test'
+&amp; $mongosh $env:MISIONIA_MONGO_TEST_URI --quiet --file docs/mongodb-inicializacion.js
+.\mvnw.cmd -o -B test</code></pre>
+<p>La opción <code>-o</code> requiere que Maven ya tenga las dependencias en caché. Sin la variable MongoDB de pruebas se omite la prueba de persistencia. Los resultados detallados quedan en <code>target/surefire-reports</code>.</p>
+<p><a href="punto-26-jacoco.html">Punto 26 · Cobertura JaCoCo</a></p>
+</main>
+</body>
+</html>

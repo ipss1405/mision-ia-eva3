@@ -1,0 +1,1170 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Misión IA EVA 3 · Punto 7 · Validadores personalizados</title>
+<style>
+body { margin: 2rem auto; padding: 0 1rem; max-width: 66rem; color: #18212f; background: #f8fafc; font: 1rem/1.55 system-ui, sans-serif; }
+h1, h2 { line-height: 1.2; }
+section { margin-block: 2rem; }
+pre { overflow: auto; padding: 1rem; background: #142033; color: #f3f6fa; border-radius: .4rem; }
+summary { cursor: pointer; font-weight: 650; padding-block: .4rem; }
+table { width: 100%; border-collapse: collapse; background: white; }
+th, td { text-align: left; padding: .6rem; border-bottom: 1px solid #dce3ec; }
+</style>
+</head>
+<body><main>
+<h1>Misión IA EVA 3 · Punto 7 de 36</h1>
+<p>Validadores personalizados con Jakarta Bean Validation</p>
+<section>
+<h2>Validaciones estándar y personalizadas</h2>
+<p><code>@NotBlank</code>, <code>@Size</code> y <code>@Pattern</code> comprueban propiedades individuales. <code>@ClavesCoincidentes</code> y <code>@RespuestaCorrectaValida</code> evalúan la relación entre campos de un objeto. La confirmación se compara sin recortar ni normalizar. La regla de disponibilidad de C y D se comparte entre el formulario y la entidad persistida.</p>
+<table><thead><tr><th scope="col">Capa</th><th scope="col">Responsabilidad</th></tr></thead><tbody>
+<tr><td>Frontend</td><td>Los atributos HTML ayudan a completar los campos y Thymeleaf muestra sus errores.</td></tr>
+<tr><td>Backend</td><td><code>@Valid</code> aplica las restricciones del DTO. <code>BindingResult</code> recibe los errores de campo y detiene el guardado cuando corresponde.</td></tr>
+<tr><td>Servicio</td><td>Conserva el límite de 72 bytes UTF-8, la política de cuentas, el control de correo duplicado y las condiciones de publicación, puntaje y orden.</td></tr>
+<tr><td>Persistencia y base de datos</td><td>El <code>@AssertTrue</code> de <code>Desafio</code> comprueba la regla al persistir. Las restricciones SQL vigentes protegen la integridad y la unicidad.</td></tr>
+</tbody></table>
+<pre>Formulario HTML → Solicitud HTTP → @Valid sobre el DTO
+                                    ├── Error → addPropertyNode → BindingResult → th:errors
+                                    └── Válido → Servicio → Entidad → Base de datos</pre>
+</section>
+<section>
+<h2>Anatomía de una restricción</h2>
+<dl>
+<dt><code>@Constraint</code></dt><dd>Asocia la anotación a su clase validadora.</dd>
+<dt><code>ConstraintValidator</code> e <code>isValid</code></dt><dd>La interfaz relaciona la anotación con el tipo de datos. El método indica si el objeto satisface la regla.</dd>
+<dt><code>@Target(TYPE)</code></dt><dd>Aplica la anotación sobre el DTO completo para leer varios campos.</dd>
+<dt><code>@Retention(RUNTIME)</code></dt><dd>Mantiene la anotación accesible durante la ejecución.</dd>
+<dt><code>message</code>, <code>groups</code> y <code>payload</code></dt><dd>Definen el mensaje, los grupos de validación y los metadatos opcionales de la violación.</dd>
+<dt><code>addPropertyNode</code></dt><dd>Asocia la regla de clase con <code>confirmacion</code> o <code>respuestaDisponible</code>, conservando el lugar del error en Thymeleaf.</dd>
+</dl>
+</section>
+<section>
+<h2>Archivo de implementación</h2>
+<details><summary>Antes · AccesoController.java</summary><pre><code>package cl.ipss.misionia.controller;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+
+import cl.ipss.misionia.service.IUsuarioService;
+import cl.ipss.misionia.service.PoliticaClave;
+
+@Controller
+public class AccesoController {
+    private final IUsuarioService usuarios;
+
+    public AccesoController(IUsuarioService usuarios) {
+        this.usuarios = usuarios;
+    }
+
+    @GetMapping("/login")
+    public String login() {
+        return "acceso";
+    }
+
+    @GetMapping("/registro")
+    public String registro(Model model) {
+        model.addAttribute("registro", new Registro("", "", "", ""));
+        return "acceso";
+    }
+
+    @PostMapping("/registro")
+    public String registrar(@Valid @ModelAttribute("registro") Registro datos, BindingResult errores) {
+        if (!errores.hasFieldErrors("clave") &amp;&amp; !PoliticaClave.esValida(datos.clave())) {
+            errores.rejectValue("clave", "registro.clave", "Usa al menos 8 caracteres y un máximo de 72 bytes.");
+        }
+        if (!errores.hasFieldErrors("confirmacion") &amp;&amp; !datos.confirmacion().equals(datos.clave())) {
+            errores.rejectValue("confirmacion", "registro.confirmacion", "Las contraseñas no coinciden.");
+        }
+        if (errores.hasErrors()) {
+            return "acceso";
+        }
+        if (!usuarios.registrarEstudiante(datos.nombre(), datos.correo(), datos.clave())) {
+            errores.rejectValue("correo", "registro.correo", "El correo ya está registrado.");
+            return "acceso";
+        }
+        return "redirect:/login?registrado";
+    }
+
+    @GetMapping("/sesion")
+    public String sesion(HttpServletRequest request) {
+        return request.isUserInRole("DOCENTE") ? "redirect:/admin/resumen" : "redirect:/ruta?vista=campus";
+    }
+
+    @PostMapping("/sesion/vigente")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void sesionVigente() {}
+
+    public record Registro(
+            @NotBlank(message = "Ingresa tu nombre.") @Size(max = 120) String nombre,
+            @NotBlank(message = "Ingresa tu correo.") @Email(message = "Ingresa un correo válido.") @Size(max = 254) String correo,
+            @NotBlank(message = "Ingresa una contraseña.") @Size(max = 72) String clave,
+            @NotBlank(message = "Confirma la contraseña.") @Size(max = 72) String confirmacion) {}
+}</code></pre></details><details><summary>Después · AccesoController.java</summary><pre><code>package cl.ipss.misionia.controller;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+
+import cl.ipss.misionia.service.IUsuarioService;
+import cl.ipss.misionia.service.PoliticaClave;
+import cl.ipss.misionia.validation.ClavesCoincidentes;
+
+@Controller
+public class AccesoController {
+    private final IUsuarioService usuarios;
+
+    public AccesoController(IUsuarioService usuarios) {
+        this.usuarios = usuarios;
+    }
+
+    @GetMapping("/login")
+    public String login() {
+        return "acceso";
+    }
+
+    @GetMapping("/registro")
+    public String registro(Model model) {
+        model.addAttribute("registro", new Registro("", "", "", ""));
+        return "acceso";
+    }
+
+    @PostMapping("/registro")
+    public String registrar(@Valid @ModelAttribute("registro") Registro datos, BindingResult errores) {
+        if (!errores.hasFieldErrors("clave") &amp;&amp; !PoliticaClave.esValida(datos.clave())) {
+            errores.rejectValue("clave", "registro.clave", "Usa al menos 8 caracteres y un máximo de 72 bytes.");
+        }
+        if (errores.hasErrors()) {
+            return "acceso";
+        }
+        if (!usuarios.registrarEstudiante(datos.nombre(), datos.correo(), datos.clave())) {
+            errores.rejectValue("correo", "registro.correo", "El correo ya está registrado.");
+            return "acceso";
+        }
+        return "redirect:/login?registrado";
+    }
+
+    @GetMapping("/sesion")
+    public String sesion(HttpServletRequest request) {
+        return request.isUserInRole("DOCENTE") ? "redirect:/admin/resumen" : "redirect:/ruta?vista=campus";
+    }
+
+    @PostMapping("/sesion/vigente")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void sesionVigente() {}
+
+    @ClavesCoincidentes
+    public record Registro(
+            @NotBlank(message = "Ingresa tu nombre.") @Size(max = 120) String nombre,
+            @NotBlank(message = "Ingresa tu correo.") @Email(message = "Ingresa un correo válido.") @Size(max = 254) String correo,
+            @NotBlank(message = "Ingresa una contraseña.") @Size(max = 72) String clave,
+            @NotBlank(message = "Confirma la contraseña.") @Size(max = MAX_LONGITUD_CONFIRMACION) String confirmacion) {
+        public static final int MAX_LONGITUD_CONFIRMACION = 72;
+    }
+}</code></pre></details>
+<details><summary>Antes · DesafioFormulario.java</summary><pre><code>package cl.ipss.misionia.dto;
+
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+import cl.ipss.misionia.entity.Habilidad;
+
+public class DesafioFormulario {
+    @NotBlank(message = "Ingresa un título.")
+    @Size(max = 160)
+    private String titulo;
+
+    @NotBlank(message = "Ingresa el enunciado.")
+    @Size(max = 5000)
+    private String enunciado;
+
+    @NotBlank(message = "Ingresa el texto de la opción A.")
+    @Size(max = 1000)
+    private String opcionA;
+
+    @NotBlank(message = "Ingresa el texto de la opción B.")
+    @Size(max = 1000)
+    private String opcionB;
+
+    @Size(max = 1000)
+    private String opcionC;
+
+    @Size(max = 1000)
+    private String opcionD;
+
+    @NotBlank(message = "Selecciona la alternativa correcta.")
+    @Pattern(regexp = "[A-D]", message = "Selecciona A, B, C o D.")
+    private String respuestaCorrecta;
+
+    @NotNull(message = "Selecciona la habilidad principal.")
+    private Habilidad habilidadPrincipal;
+
+    private Habilidad habilidadSecundaria;
+
+    @NotNull(message = "Ingresa el puntaje.")
+    @Positive(message = "El puntaje debe ser mayor que cero.")
+    private Integer puntajeJuego = 350;
+
+    @Size(max = 2000)
+    private String feedbackCorrecto;
+
+    @Size(max = 2000)
+    private String feedbackIncorrecto;
+
+    private Boolean publicadoDiagnostico = false;
+
+    @Min(value = 1, message = "El orden debe ser un entero positivo.")
+    private Integer ordenDiagnostico;
+
+    @Size(max = 500)
+    private String mensajeNia;
+
+    public boolean isPublicadoDiagnostico() {
+        return Boolean.TRUE.equals(publicadoDiagnostico);
+    }
+
+    public void setPublicadoDiagnostico(boolean publicadoDiagnostico) {
+        this.publicadoDiagnostico = publicadoDiagnostico;
+    }
+
+    public Integer getOrdenDiagnostico() {
+        return ordenDiagnostico;
+    }
+
+    public void setOrdenDiagnostico(Integer ordenDiagnostico) {
+        this.ordenDiagnostico = ordenDiagnostico;
+    }
+
+    public String getMensajeNia() {
+        return mensajeNia;
+    }
+
+    public void setMensajeNia(String mensajeNia) {
+        this.mensajeNia = mensajeNia;
+    }
+
+    @AssertTrue(message = "La alternativa correcta debe tener texto.")
+    public boolean isRespuestaDisponible() {
+        if ("C".equals(respuestaCorrecta)) {
+            return opcionC != null &amp;&amp; !opcionC.isBlank();
+        }
+        if ("D".equals(respuestaCorrecta)) {
+            return opcionD != null &amp;&amp; !opcionD.isBlank();
+        }
+        return true;
+    }
+
+    public String getTitulo() {
+        return titulo;
+    }
+
+    public void setTitulo(String titulo) {
+        this.titulo = titulo;
+    }
+
+    public String getEnunciado() {
+        return enunciado;
+    }
+
+    public void setEnunciado(String enunciado) {
+        this.enunciado = enunciado;
+    }
+
+    public String getOpcionA() {
+        return opcionA;
+    }
+
+    public void setOpcionA(String opcionA) {
+        this.opcionA = opcionA;
+    }
+
+    public String getOpcionB() {
+        return opcionB;
+    }
+
+    public void setOpcionB(String opcionB) {
+        this.opcionB = opcionB;
+    }
+
+    public String getOpcionC() {
+        return opcionC;
+    }
+
+    public void setOpcionC(String opcionC) {
+        this.opcionC = opcionC;
+    }
+
+    public String getOpcionD() {
+        return opcionD;
+    }
+
+    public void setOpcionD(String opcionD) {
+        this.opcionD = opcionD;
+    }
+
+    public String getRespuestaCorrecta() {
+        return respuestaCorrecta;
+    }
+
+    public void setRespuestaCorrecta(String respuestaCorrecta) {
+        this.respuestaCorrecta = respuestaCorrecta;
+    }
+
+    public Habilidad getHabilidadPrincipal() {
+        return habilidadPrincipal;
+    }
+
+    public void setHabilidadPrincipal(Habilidad habilidadPrincipal) {
+        this.habilidadPrincipal = habilidadPrincipal;
+    }
+
+    public Habilidad getHabilidadSecundaria() {
+        return habilidadSecundaria;
+    }
+
+    public void setHabilidadSecundaria(Habilidad habilidadSecundaria) {
+        this.habilidadSecundaria = habilidadSecundaria;
+    }
+
+    public Integer getPuntajeJuego() {
+        return puntajeJuego;
+    }
+
+    public void setPuntajeJuego(Integer puntajeJuego) {
+        this.puntajeJuego = puntajeJuego;
+    }
+
+    public String getFeedbackCorrecto() {
+        return feedbackCorrecto;
+    }
+
+    public void setFeedbackCorrecto(String feedbackCorrecto) {
+        this.feedbackCorrecto = feedbackCorrecto;
+    }
+
+    public String getFeedbackIncorrecto() {
+        return feedbackIncorrecto;
+    }
+
+    public void setFeedbackIncorrecto(String feedbackIncorrecto) {
+        this.feedbackIncorrecto = feedbackIncorrecto;
+    }
+
+}</code></pre></details><details><summary>Después · DesafioFormulario.java</summary><pre><code>package cl.ipss.misionia.dto;
+
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+import cl.ipss.misionia.entity.Habilidad;
+import cl.ipss.misionia.validation.DisponibilidadRespuesta;
+import cl.ipss.misionia.validation.RespuestaCorrectaValida;
+
+@RespuestaCorrectaValida
+public class DesafioFormulario {
+    @NotBlank(message = "Ingresa un título.")
+    @Size(max = 160)
+    private String titulo;
+
+    @NotBlank(message = "Ingresa el enunciado.")
+    @Size(max = 5000)
+    private String enunciado;
+
+    @NotBlank(message = "Ingresa el texto de la opción A.")
+    @Size(max = 1000)
+    private String opcionA;
+
+    @NotBlank(message = "Ingresa el texto de la opción B.")
+    @Size(max = 1000)
+    private String opcionB;
+
+    @Size(max = 1000)
+    private String opcionC;
+
+    @Size(max = 1000)
+    private String opcionD;
+
+    @NotBlank(message = "Selecciona la alternativa correcta.")
+    @Pattern(regexp = "[A-D]", message = "Selecciona A, B, C o D.")
+    private String respuestaCorrecta;
+
+    @NotNull(message = "Selecciona la habilidad principal.")
+    private Habilidad habilidadPrincipal;
+
+    private Habilidad habilidadSecundaria;
+
+    @NotNull(message = "Ingresa el puntaje.")
+    @Positive(message = "El puntaje debe ser mayor que cero.")
+    private Integer puntajeJuego = 350;
+
+    @Size(max = 2000)
+    private String feedbackCorrecto;
+
+    @Size(max = 2000)
+    private String feedbackIncorrecto;
+
+    private Boolean publicadoDiagnostico = false;
+
+    @Min(value = 1, message = "El orden debe ser un entero positivo.")
+    private Integer ordenDiagnostico;
+
+    @Size(max = 500)
+    private String mensajeNia;
+
+    public boolean isPublicadoDiagnostico() {
+        return Boolean.TRUE.equals(publicadoDiagnostico);
+    }
+
+    public void setPublicadoDiagnostico(boolean publicadoDiagnostico) {
+        this.publicadoDiagnostico = publicadoDiagnostico;
+    }
+
+    public Integer getOrdenDiagnostico() {
+        return ordenDiagnostico;
+    }
+
+    public void setOrdenDiagnostico(Integer ordenDiagnostico) {
+        this.ordenDiagnostico = ordenDiagnostico;
+    }
+
+    public String getMensajeNia() {
+        return mensajeNia;
+    }
+
+    public void setMensajeNia(String mensajeNia) {
+        this.mensajeNia = mensajeNia;
+    }
+
+    public boolean isRespuestaDisponible() {
+        return DisponibilidadRespuesta.esValida(respuestaCorrecta, opcionC, opcionD);
+    }
+
+    public String getTitulo() {
+        return titulo;
+    }
+
+    public void setTitulo(String titulo) {
+        this.titulo = titulo;
+    }
+
+    public String getEnunciado() {
+        return enunciado;
+    }
+
+    public void setEnunciado(String enunciado) {
+        this.enunciado = enunciado;
+    }
+
+    public String getOpcionA() {
+        return opcionA;
+    }
+
+    public void setOpcionA(String opcionA) {
+        this.opcionA = opcionA;
+    }
+
+    public String getOpcionB() {
+        return opcionB;
+    }
+
+    public void setOpcionB(String opcionB) {
+        this.opcionB = opcionB;
+    }
+
+    public String getOpcionC() {
+        return opcionC;
+    }
+
+    public void setOpcionC(String opcionC) {
+        this.opcionC = opcionC;
+    }
+
+    public String getOpcionD() {
+        return opcionD;
+    }
+
+    public void setOpcionD(String opcionD) {
+        this.opcionD = opcionD;
+    }
+
+    public String getRespuestaCorrecta() {
+        return respuestaCorrecta;
+    }
+
+    public void setRespuestaCorrecta(String respuestaCorrecta) {
+        this.respuestaCorrecta = respuestaCorrecta;
+    }
+
+    public Habilidad getHabilidadPrincipal() {
+        return habilidadPrincipal;
+    }
+
+    public void setHabilidadPrincipal(Habilidad habilidadPrincipal) {
+        this.habilidadPrincipal = habilidadPrincipal;
+    }
+
+    public Habilidad getHabilidadSecundaria() {
+        return habilidadSecundaria;
+    }
+
+    public void setHabilidadSecundaria(Habilidad habilidadSecundaria) {
+        this.habilidadSecundaria = habilidadSecundaria;
+    }
+
+    public Integer getPuntajeJuego() {
+        return puntajeJuego;
+    }
+
+    public void setPuntajeJuego(Integer puntajeJuego) {
+        this.puntajeJuego = puntajeJuego;
+    }
+
+    public String getFeedbackCorrecto() {
+        return feedbackCorrecto;
+    }
+
+    public void setFeedbackCorrecto(String feedbackCorrecto) {
+        this.feedbackCorrecto = feedbackCorrecto;
+    }
+
+    public String getFeedbackIncorrecto() {
+        return feedbackIncorrecto;
+    }
+
+    public void setFeedbackIncorrecto(String feedbackIncorrecto) {
+        this.feedbackIncorrecto = feedbackIncorrecto;
+    }
+
+}</code></pre></details>
+<details><summary>Antes · Desafio.java</summary><pre><code>package cl.ipss.misionia.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+@Entity
+public class Desafio {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @NotBlank(message = "Ingresa un título.")
+    @Size(max = 160)
+    @Column(nullable = false, length = 160)
+    private String titulo;
+
+    @NotBlank(message = "Ingresa el enunciado.")
+    @Size(max = 5000)
+    @Column(nullable = false, length = 5000)
+    private String enunciado;
+
+    @NotBlank(message = "Ingresa el texto de la opción A.")
+    @Size(max = 1000)
+    @Column(name = "opcion_a", nullable = false, length = 1000)
+    private String opcionA;
+
+    @NotBlank(message = "Ingresa el texto de la opción B.")
+    @Size(max = 1000)
+    @Column(name = "opcion_b", nullable = false, length = 1000)
+    private String opcionB;
+
+    @Size(max = 1000)
+    @Column(name = "opcion_c", length = 1000)
+    private String opcionC;
+
+    @Size(max = 1000)
+    @Column(name = "opcion_d", length = 1000)
+    private String opcionD;
+
+    @NotBlank(message = "Selecciona la alternativa correcta.")
+    @Pattern(regexp = "[A-D]", message = "Selecciona A, B, C o D.")
+    @Column(nullable = false, length = 1)
+    private String respuestaCorrecta;
+
+    @NotNull(message = "Selecciona la habilidad principal.")
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
+    private Habilidad habilidadPrincipal;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 32)
+    private Habilidad habilidadSecundaria;
+
+    @NotNull(message = "Ingresa el puntaje.")
+    @Positive(message = "El puntaje debe ser mayor que cero.")
+    @Column(nullable = false)
+    private Integer puntajeJuego = 350;
+
+    @Size(max = 2000)
+    @Column(length = 2000)
+    private String feedbackCorrecto;
+
+    @Size(max = 2000)
+    @Column(length = 2000)
+    private String feedbackIncorrecto;
+
+    @Column(nullable = false)
+    private boolean activo = true;
+
+    @Column(name = "publicado_diagnostico")
+    private Boolean publicadoDiagnostico = false;
+
+    @Min(value = 1, message = "El orden debe ser un entero positivo.")
+    @Column(name = "orden_diagnostico", unique = true)
+    private Integer ordenDiagnostico;
+
+    @Size(max = 500)
+    @Column(name = "mensaje_nia", length = 500)
+    private String mensajeNia;
+
+    public boolean isPublicadoDiagnostico() {
+        return Boolean.TRUE.equals(publicadoDiagnostico);
+    }
+
+    public void setPublicadoDiagnostico(boolean publicadoDiagnostico) {
+        this.publicadoDiagnostico = publicadoDiagnostico;
+    }
+
+    public Integer getOrdenDiagnostico() {
+        return ordenDiagnostico;
+    }
+
+    public void setOrdenDiagnostico(Integer ordenDiagnostico) {
+        this.ordenDiagnostico = ordenDiagnostico;
+    }
+
+    public String getMensajeNia() {
+        return mensajeNia;
+    }
+
+    public void setMensajeNia(String mensajeNia) {
+        this.mensajeNia = mensajeNia;
+    }
+
+    @AssertTrue(message = "La alternativa correcta debe tener texto.")
+    public boolean isRespuestaDisponible() {
+        if ("C".equals(respuestaCorrecta)) {
+            return opcionC != null &amp;&amp; !opcionC.isBlank();
+        }
+        if ("D".equals(respuestaCorrecta)) {
+            return opcionD != null &amp;&amp; !opcionD.isBlank();
+        }
+        return true;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getTitulo() {
+        return titulo;
+    }
+
+    public void setTitulo(String titulo) {
+        this.titulo = titulo;
+    }
+
+    public String getEnunciado() {
+        return enunciado;
+    }
+
+    public void setEnunciado(String enunciado) {
+        this.enunciado = enunciado;
+    }
+
+    public String getOpcionA() {
+        return opcionA;
+    }
+
+    public void setOpcionA(String opcionA) {
+        this.opcionA = opcionA;
+    }
+
+    public String getOpcionB() {
+        return opcionB;
+    }
+
+    public void setOpcionB(String opcionB) {
+        this.opcionB = opcionB;
+    }
+
+    public String getOpcionC() {
+        return opcionC;
+    }
+
+    public void setOpcionC(String opcionC) {
+        this.opcionC = opcionC;
+    }
+
+    public String getOpcionD() {
+        return opcionD;
+    }
+
+    public void setOpcionD(String opcionD) {
+        this.opcionD = opcionD;
+    }
+
+    public String getRespuestaCorrecta() {
+        return respuestaCorrecta;
+    }
+
+    public void setRespuestaCorrecta(String respuestaCorrecta) {
+        this.respuestaCorrecta = respuestaCorrecta;
+    }
+
+    public Habilidad getHabilidadPrincipal() {
+        return habilidadPrincipal;
+    }
+
+    public void setHabilidadPrincipal(Habilidad habilidadPrincipal) {
+        this.habilidadPrincipal = habilidadPrincipal;
+    }
+
+    public Habilidad getHabilidadSecundaria() {
+        return habilidadSecundaria;
+    }
+
+    public void setHabilidadSecundaria(Habilidad habilidadSecundaria) {
+        this.habilidadSecundaria = habilidadSecundaria;
+    }
+
+    public Integer getPuntajeJuego() {
+        return puntajeJuego;
+    }
+
+    public void setPuntajeJuego(Integer puntajeJuego) {
+        this.puntajeJuego = puntajeJuego;
+    }
+
+    public String getFeedbackCorrecto() {
+        return feedbackCorrecto;
+    }
+
+    public void setFeedbackCorrecto(String feedbackCorrecto) {
+        this.feedbackCorrecto = feedbackCorrecto;
+    }
+
+    public String getFeedbackIncorrecto() {
+        return feedbackIncorrecto;
+    }
+
+    public void setFeedbackIncorrecto(String feedbackIncorrecto) {
+        this.feedbackIncorrecto = feedbackIncorrecto;
+    }
+
+    public boolean isActivo() {
+        return activo;
+    }
+
+    public void setActivo(boolean activo) {
+        this.activo = activo;
+    }
+}</code></pre></details><details><summary>Después · Desafio.java</summary><pre><code>package cl.ipss.misionia.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+import cl.ipss.misionia.validation.DisponibilidadRespuesta;
+
+@Entity
+public class Desafio {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @NotBlank(message = "Ingresa un título.")
+    @Size(max = 160)
+    @Column(nullable = false, length = 160)
+    private String titulo;
+
+    @NotBlank(message = "Ingresa el enunciado.")
+    @Size(max = 5000)
+    @Column(nullable = false, length = 5000)
+    private String enunciado;
+
+    @NotBlank(message = "Ingresa el texto de la opción A.")
+    @Size(max = 1000)
+    @Column(name = "opcion_a", nullable = false, length = 1000)
+    private String opcionA;
+
+    @NotBlank(message = "Ingresa el texto de la opción B.")
+    @Size(max = 1000)
+    @Column(name = "opcion_b", nullable = false, length = 1000)
+    private String opcionB;
+
+    @Size(max = 1000)
+    @Column(name = "opcion_c", length = 1000)
+    private String opcionC;
+
+    @Size(max = 1000)
+    @Column(name = "opcion_d", length = 1000)
+    private String opcionD;
+
+    @NotBlank(message = "Selecciona la alternativa correcta.")
+    @Pattern(regexp = "[A-D]", message = "Selecciona A, B, C o D.")
+    @Column(nullable = false, length = 1)
+    private String respuestaCorrecta;
+
+    @NotNull(message = "Selecciona la habilidad principal.")
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
+    private Habilidad habilidadPrincipal;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 32)
+    private Habilidad habilidadSecundaria;
+
+    @NotNull(message = "Ingresa el puntaje.")
+    @Positive(message = "El puntaje debe ser mayor que cero.")
+    @Column(nullable = false)
+    private Integer puntajeJuego = 350;
+
+    @Size(max = 2000)
+    @Column(length = 2000)
+    private String feedbackCorrecto;
+
+    @Size(max = 2000)
+    @Column(length = 2000)
+    private String feedbackIncorrecto;
+
+    @Column(nullable = false)
+    private boolean activo = true;
+
+    @Column(name = "publicado_diagnostico")
+    private Boolean publicadoDiagnostico = false;
+
+    @Min(value = 1, message = "El orden debe ser un entero positivo.")
+    @Column(name = "orden_diagnostico", unique = true)
+    private Integer ordenDiagnostico;
+
+    @Size(max = 500)
+    @Column(name = "mensaje_nia", length = 500)
+    private String mensajeNia;
+
+    public boolean isPublicadoDiagnostico() {
+        return Boolean.TRUE.equals(publicadoDiagnostico);
+    }
+
+    public void setPublicadoDiagnostico(boolean publicadoDiagnostico) {
+        this.publicadoDiagnostico = publicadoDiagnostico;
+    }
+
+    public Integer getOrdenDiagnostico() {
+        return ordenDiagnostico;
+    }
+
+    public void setOrdenDiagnostico(Integer ordenDiagnostico) {
+        this.ordenDiagnostico = ordenDiagnostico;
+    }
+
+    public String getMensajeNia() {
+        return mensajeNia;
+    }
+
+    public void setMensajeNia(String mensajeNia) {
+        this.mensajeNia = mensajeNia;
+    }
+
+    @AssertTrue(message = "La alternativa correcta debe tener texto.")
+    public boolean isRespuestaDisponible() {
+        return DisponibilidadRespuesta.esValida(respuestaCorrecta, opcionC, opcionD);
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getTitulo() {
+        return titulo;
+    }
+
+    public void setTitulo(String titulo) {
+        this.titulo = titulo;
+    }
+
+    public String getEnunciado() {
+        return enunciado;
+    }
+
+    public void setEnunciado(String enunciado) {
+        this.enunciado = enunciado;
+    }
+
+    public String getOpcionA() {
+        return opcionA;
+    }
+
+    public void setOpcionA(String opcionA) {
+        this.opcionA = opcionA;
+    }
+
+    public String getOpcionB() {
+        return opcionB;
+    }
+
+    public void setOpcionB(String opcionB) {
+        this.opcionB = opcionB;
+    }
+
+    public String getOpcionC() {
+        return opcionC;
+    }
+
+    public void setOpcionC(String opcionC) {
+        this.opcionC = opcionC;
+    }
+
+    public String getOpcionD() {
+        return opcionD;
+    }
+
+    public void setOpcionD(String opcionD) {
+        this.opcionD = opcionD;
+    }
+
+    public String getRespuestaCorrecta() {
+        return respuestaCorrecta;
+    }
+
+    public void setRespuestaCorrecta(String respuestaCorrecta) {
+        this.respuestaCorrecta = respuestaCorrecta;
+    }
+
+    public Habilidad getHabilidadPrincipal() {
+        return habilidadPrincipal;
+    }
+
+    public void setHabilidadPrincipal(Habilidad habilidadPrincipal) {
+        this.habilidadPrincipal = habilidadPrincipal;
+    }
+
+    public Habilidad getHabilidadSecundaria() {
+        return habilidadSecundaria;
+    }
+
+    public void setHabilidadSecundaria(Habilidad habilidadSecundaria) {
+        this.habilidadSecundaria = habilidadSecundaria;
+    }
+
+    public Integer getPuntajeJuego() {
+        return puntajeJuego;
+    }
+
+    public void setPuntajeJuego(Integer puntajeJuego) {
+        this.puntajeJuego = puntajeJuego;
+    }
+
+    public String getFeedbackCorrecto() {
+        return feedbackCorrecto;
+    }
+
+    public void setFeedbackCorrecto(String feedbackCorrecto) {
+        this.feedbackCorrecto = feedbackCorrecto;
+    }
+
+    public String getFeedbackIncorrecto() {
+        return feedbackIncorrecto;
+    }
+
+    public void setFeedbackIncorrecto(String feedbackIncorrecto) {
+        this.feedbackIncorrecto = feedbackIncorrecto;
+    }
+
+    public boolean isActivo() {
+        return activo;
+    }
+
+    public void setActivo(boolean activo) {
+        this.activo = activo;
+    }
+}</code></pre></details>
+<details><summary>ClavesCoincidentes.java</summary><pre><code>package cl.ipss.misionia.validation;
+
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+import jakarta.validation.Constraint;
+import jakarta.validation.Payload;
+
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+@Constraint(validatedBy = ClavesCoincidentesValidator.class)
+public @interface ClavesCoincidentes {
+    String message() default "Las contraseñas no coinciden.";
+
+    Class&lt;?&gt;[] groups() default {};
+
+    Class&lt;? extends Payload&gt;[] payload() default {};
+}</code></pre></details>
+<details><summary>ClavesCoincidentesValidator.java</summary><pre><code>package cl.ipss.misionia.validation;
+
+import jakarta.validation.ConstraintValidator;
+import jakarta.validation.ConstraintValidatorContext;
+
+import cl.ipss.misionia.controller.AccesoController.Registro;
+
+public class ClavesCoincidentesValidator implements ConstraintValidator&lt;ClavesCoincidentes, Registro&gt; {
+    @Override
+    public boolean isValid(Registro datos, ConstraintValidatorContext contexto) {
+        if (datos == null || datos.confirmacion() == null || datos.confirmacion().isBlank()
+                || datos.confirmacion().length() &gt; Registro.MAX_LONGITUD_CONFIRMACION
+                || datos.confirmacion().equals(datos.clave())) {
+            return true;
+        }
+
+        contexto.disableDefaultConstraintViolation();
+        contexto.buildConstraintViolationWithTemplate(contexto.getDefaultConstraintMessageTemplate())
+                .addPropertyNode("confirmacion").addConstraintViolation();
+        return false;
+    }
+}</code></pre></details>
+<details><summary>RespuestaCorrectaValida.java</summary><pre><code>package cl.ipss.misionia.validation;
+
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+import jakarta.validation.Constraint;
+import jakarta.validation.Payload;
+
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+@Constraint(validatedBy = RespuestaCorrectaValidaValidator.class)
+public @interface RespuestaCorrectaValida {
+    String message() default "La alternativa correcta debe tener texto.";
+
+    Class&lt;?&gt;[] groups() default {};
+
+    Class&lt;? extends Payload&gt;[] payload() default {};
+}</code></pre></details>
+<details><summary>RespuestaCorrectaValidaValidator.java</summary><pre><code>package cl.ipss.misionia.validation;
+
+import jakarta.validation.ConstraintValidator;
+import jakarta.validation.ConstraintValidatorContext;
+
+import cl.ipss.misionia.dto.DesafioFormulario;
+
+public class RespuestaCorrectaValidaValidator implements ConstraintValidator&lt;RespuestaCorrectaValida, DesafioFormulario&gt; {
+    @Override
+    public boolean isValid(DesafioFormulario datos, ConstraintValidatorContext contexto) {
+        if (datos == null || datos.isRespuestaDisponible()) {
+            return true;
+        }
+
+        contexto.disableDefaultConstraintViolation();
+        contexto.buildConstraintViolationWithTemplate(contexto.getDefaultConstraintMessageTemplate())
+                .addPropertyNode("respuestaDisponible").addConstraintViolation();
+        return false;
+    }
+}</code></pre></details>
+<details><summary>DisponibilidadRespuesta.java</summary><pre><code>package cl.ipss.misionia.validation;
+
+public final class DisponibilidadRespuesta {
+    private DisponibilidadRespuesta() {}
+
+    public static boolean esValida(String correcta, String opcionC, String opcionD) {
+        if ("C".equals(correcta)) {
+            return opcionC != null &amp;&amp; !opcionC.isBlank();
+        }
+        if ("D".equals(correcta)) {
+            return opcionD != null &amp;&amp; !opcionD.isBlank();
+        }
+        return true;
+    }
+}</code></pre></details>
+</section>
+<section>
+<h2>Evidencias de esta etapa</h2>
+<p>Pasaron las 33 pruebas de referencia y las 39 de la suite final. Las seis nuevas cubren igualdad exacta y límites, solicitudes HTTP inválidas, el límite de 72 bytes UTF-8, correo duplicado, alternativas C y D, mensajes, alta y edición docentes, persistencia directa y el recurso de las ocho misiones iniciales.</p>
+<details><summary>Pruebas de referencia</summary><pre><code>[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 18.78 s -- in cl.ipss.misionia.MisionIaApplicationTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.632 s -- in cl.ipss.misionia.service.BancoFortalecimientoTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.159 s -- in cl.ipss.misionia.service.CampusServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.668 s -- in cl.ipss.misionia.service.DesafioDtoTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.880 s -- in cl.ipss.misionia.service.EvaluacionEstudianteTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.930 s -- in cl.ipss.misionia.service.FortalecimientoServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.105 s -- in cl.ipss.misionia.service.InterfacesServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.522 s -- in cl.ipss.misionia.service.RegistroAuditoriaTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.152 s -- in cl.ipss.misionia.service.SeguridadDiagnosticoTest
+[INFO] Tests run: 33, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS</code></pre></details>
+<details><summary>Pruebas finales</summary><pre><code>[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.01 s -- in cl.ipss.misionia.MisionIaApplicationTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.739 s -- in cl.ipss.misionia.service.BancoFortalecimientoTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.228 s -- in cl.ipss.misionia.service.CampusServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.777 s -- in cl.ipss.misionia.service.DesafioDtoTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.950 s -- in cl.ipss.misionia.service.EvaluacionEstudianteTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.372 s -- in cl.ipss.misionia.service.FortalecimientoServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.162 s -- in cl.ipss.misionia.service.InterfacesServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.832 s -- in cl.ipss.misionia.service.RegistroAuditoriaTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.088 s -- in cl.ipss.misionia.service.SeguridadDiagnosticoTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.246 s -- in cl.ipss.misionia.service.ValidadoresPersonalizadosTest
+[INFO] Tests run: 39, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS</code></pre></details>
+<table><thead><tr><th scope="col">Aspecto indicado</th><th scope="col">Evidencia</th></tr></thead><tbody>
+<tr><td>Validaciones</td><td>Reglas declarativas entre campos y mensajes asociados a las propiedades existentes.</td></tr>
+<tr><td>Integridad de datos</td><td>Solicitudes inválidas sin escrituras, protección de la entidad y reglas de servicio conservadas.</td></tr>
+<tr><td>Auditoría</td><td>El modelo de auditoría existente se conserva. Este punto no habilita el registro automático.</td></tr>
+</tbody></table>
+<p>Las pruebas usaron H2 en memoria. La validación HTTP del punto 7 se hizo sobre una copia aislada. El entorno local habitual se describe en el <a href="punto-31-biblioteca-local.html">punto 31</a>.</p>
+</section>
+</main></body></html>

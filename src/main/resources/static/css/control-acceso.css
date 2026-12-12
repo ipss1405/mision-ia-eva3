@@ -1,0 +1,236 @@
+body.acceso.control-acceso {
+    --petroleo: #0B2530;
+    --menta: #28D9B4;
+    --menta-clara: #9FFFEA;
+    --ambar: #FFBF69;
+    --blanco: #EDF7F5;
+    position: relative;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    align-items: stretch;
+    justify-content: stretch;
+    min-height: 100svh;
+    padding: 0;
+    background: linear-gradient(90deg, #06172033 12%, #0617200d 35%, #061720a6 100%),
+        var(--petroleo) url("/img/eva3/control-acceso.webp") left center / cover no-repeat;
+    color: var(--blanco);
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+.control-acceso .control-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 12px clamp(16px, 4vw, 60px);
+    border-bottom: 1px solid #9fffea33;
+    background: #091d27e8;
+}
+
+.control-acceso .control-identidad {
+    position: absolute;
+    inset-block-start: clamp(86px, 13vh, 136px);
+    inset-inline-start: 16%;
+    width: 44%;
+    text-align: center;
+}
+
+.control-acceso .control-identidad p {
+    margin: 0;
+    text-transform: uppercase;
+    text-shadow: 0 2px 9px #031018, 0 4px 22px #031018bd;
+}
+
+.control-acceso .control-marca {
+    color: var(--blanco);
+    font-size: clamp(2.8rem, 5.6vw, 5rem);
+    font-weight: 900;
+    line-height: .95;
+    letter-spacing: -.055em;
+}
+
+.control-acceso .control-identidad .control-protocolo {
+    margin-top: 10px;
+    color: var(--menta-clara);
+    font-size: clamp(.72rem, 1.45vw, 1.12rem);
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: .17em;
+}
+
+.control-acceso .control-cabecera .enlace-inicio {
+    min-height: 44px;
+    padding-inline: 10px;
+    border-color: #28d9b46e;
+    color: var(--menta-clara);
+}
+
+.control-acceso .acceso-layout {
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+    margin: 0;
+    padding: 30px clamp(30px, 8vw, 150px);
+}
+
+.control-acceso .acceso-panel {
+    width: min(100%, 402px);
+    padding: clamp(20px, 3.3vw, 34px);
+    border: 1px solid #28d9b485;
+    border-top: 2px solid var(--menta);
+    border-radius: 9px;
+    background: linear-gradient(145deg, #102e3aee, #071b24f5 75%);
+    box-shadow: 0 16px 42px #020b10b3, inset 0 1px #9fffea24;
+}
+
+.control-acceso .control-candado {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin-bottom: 14px;
+    border: 1px solid #28d9b485;
+    border-radius: 6px;
+    background: #28d9b414;
+    color: var(--menta-clara);
+    font-size: 1.12rem;
+}
+
+.control-acceso .acceso-panel h1 {
+    margin: 0;
+    color: var(--blanco);
+    font-size: clamp(1.55rem, 2.35vw, 1.95rem);
+    font-weight: 850;
+    letter-spacing: -.025em;
+}
+
+.control-acceso .acceso-panel .acceso-lead {
+    margin: 9px 0 20px;
+    color: var(--menta-clara);
+}
+
+.control-acceso .acceso-panel :is(.acceso-error, .acceso-aviso) {
+    padding: 8px 10px;
+    border: 1px solid currentColor;
+    border-radius: 5px;
+    background: #091d27;
+}
+
+.control-acceso .acceso-form {
+    gap: 7px;
+}
+
+.control-acceso .acceso-form label {
+    margin: 0;
+    font-weight: 650;
+}
+
+.control-acceso .acceso-form input {
+    width: 100%;
+    margin-bottom: 6px;
+}
+
+.control-acceso .acceso-form input,
+.control-acceso .acceso-clave button {
+    border-color: #9fffea66;
+    border-radius: 5px;
+    background: #061922;
+    color: var(--blanco);
+    font-size: 1rem;
+}
+
+.control-acceso .acceso-clave button {
+    align-self: start;
+    color: var(--menta-clara);
+    font-size: .8rem;
+}
+
+.control-acceso .acceso-form .btn-primary {
+    min-height: 46px;
+    margin-top: 7px;
+    border: 1px solid #ffe0ae;
+    border-radius: 5px;
+    background: var(--ambar);
+    color: #16262a;
+    box-shadow: none;
+    font: inherit;
+    font-weight: 800;
+}
+
+.control-acceso .acceso-form .btn-primary:hover {
+    background: #ffdaa6;
+}
+
+.control-acceso .acceso-panel .acceso-alternativa {
+    margin: 8px 0 0;
+}
+
+.control-acceso .acceso-panel .acceso-secundario {
+    width: fit-content;
+    margin-inline: auto;
+    padding-inline: 10px;
+    border: 0;
+    background: transparent;
+    color: var(--menta-clara);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.control-acceso .acceso-secundario:hover {
+    box-shadow: none;
+    color: var(--blanco);
+}
+
+.control-acceso :is(input, button, a):focus-visible {
+    outline-color: var(--menta-clara);
+}
+
+@media (701px <= width <= 1000px) {
+    .control-acceso .control-identidad {
+        inset-inline-start: 0;
+        width: 48%;
+    }
+
+
+    body.acceso.control-acceso {
+        background-position: center, 46% center;
+    }
+}
+
+@media (max-width: 700px) {
+    .control-acceso .control-identidad {
+        inset-block-start: 75px;
+        inset-inline: 12px;
+        width: auto;
+    }
+
+    .control-acceso .control-marca {
+        font-size: clamp(2rem, 9vw, 3rem);
+    }
+
+    .control-acceso .control-identidad .control-protocolo {
+        margin-top: 6px;
+    }
+
+
+    body.acceso.control-acceso {
+        background: linear-gradient(180deg, transparent 13%, var(--petroleo) 345px) 0 0 / 100% 360px no-repeat,
+            var(--petroleo) url("/img/eva3/control-acceso.webp") 35% 0 / auto 360px no-repeat;
+    }
+
+    .control-acceso .control-cabecera {
+        padding-block: 8px;
+    }
+
+    .control-acceso .acceso-layout {
+        align-items: flex-start;
+        justify-content: center;
+        padding: clamp(92px, 20vh, 170px) 16px 24px;
+    }
+}
+
+@media (max-width: 700px) and (max-height: 680px) {
+    .control-acceso .acceso-layout {
+        padding-top: 85px;
+    }
+}

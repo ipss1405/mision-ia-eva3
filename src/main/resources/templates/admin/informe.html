@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vista de informe | Misión IA</title>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/docente-eva3.css">
+<link rel="stylesheet" href="/css/seguimiento-docente.css">
+<script src="/js/informe-docente.js" defer></script>
+</head>
+<body class="pagina-docente pagina-seguimiento">
+<aside th:replace="~{admin/menu :: menu('informes')}"></aside>
+<main class="admin-layout">
+    <header class="admin-cabecera seguimiento-acciones-impresion">
+        <h1 th:text="${informe.titulo}"></h1>
+        <nav class="admin-acciones" aria-label="Acciones del informe">
+            <a class="docente-boton" th:href="@{/admin/informes(estudiante=${seleccion})}">Volver a informes</a>
+            <a class="docente-boton" th:href="@{/admin/informes/{tipo}/pdf(tipo=${tipo},estudiante=${seleccion})}">Descargar PDF</a>
+            <button class="docente-boton docente-principal" id="imprimirInforme" type="button">Imprimir</button>
+        </nav>
+    </header>
+    <article class="admin-panel seguimiento-panel seguimiento-informe-texto">
+        <h2 th:text="${informe.titulo}"></h2>
+        <p th:if="${informe.lineas.isEmpty()}">Sin registros.</p>
+        <p th:each="linea : ${informe.lineas}" th:text="${linea}"></p>
+    </article>
+</main>
+</body>
+</html>

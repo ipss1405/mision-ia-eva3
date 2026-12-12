@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apunte personal · Misión IA</title>
+  <link rel="stylesheet" th:href="@{/css/biblioteca-eva3.css}">
+</head>
+<body>
+<main>
+  <header class="biblioteca-cabecera">
+    <p>Misión IA · Protocolo Despertar</p>
+    <a class="boton secundario" th:href="@{/ruta(vista='campus')}">Volver al campus</a>
+  </header>
+  <section>
+    <h1 th:text="${idApunte == null ? 'Nuevo apunte' : 'Editar apunte'}">Apunte personal</h1>
+    <form class="biblioteca-formulario" method="post"
+          th:action="${idApunte == null} ? @{/biblioteca} : @{/biblioteca/{id}/editar(id=${idApunte})}"
+          th:object="${formulario}">
+      <label for="titulo">Título</label>
+      <input id="titulo" th:field="*{titulo}" maxlength="120" required aria-describedby="errorTitulo">
+      <span id="errorTitulo" class="error" th:errors="*{titulo}"></span>
+      <label for="categoria">Habilidad</label>
+      <select id="categoria" th:field="*{categoria}" required aria-describedby="errorCategoria">
+        <option value="">Selecciona una habilidad</option>
+        <option th:each="habilidad : ${habilidades}" th:value="${habilidad.name()}"
+                th:text="${habilidad.etiqueta}"></option>
+      </select>
+      <span id="errorCategoria" class="error" th:errors="*{categoria}"></span>
+      <label for="contenido">Contenido</label>
+      <textarea id="contenido" th:field="*{contenido}" maxlength="5000" rows="8" required
+                aria-describedby="errorContenido"></textarea>
+      <span id="errorContenido" class="error" th:errors="*{contenido}"></span>
+      <div class="biblioteca-acciones">
+        <button class="boton" type="submit">Guardar apunte</button>
+        <a class="boton secundario" th:href="@{/biblioteca}">Cancelar</a>
+      </div>
+    </form>
+  </section>
+</main>
+</body>
+</html>

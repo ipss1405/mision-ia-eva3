@@ -1,0 +1,6 @@
+<div xmlns:th="http://www.thymeleaf.org" class="sesion-cierre" th:fragment="cierre(protegida)">
+    <form th:action="@{/logout}" method="post" th:attr="data-protegida=${protegida}">
+        <button type="submit">Cerrar sesión</button>
+    </form>
+    <script src="/js/sesion.js" defer></script>
+</div>

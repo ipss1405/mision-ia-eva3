@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Punto 12 · Consultas N+1 | Misión IA EVA 3</title>
+<style>body{font:1rem/1.6 system-ui;max-width:58rem;margin:3rem auto;padding:0 1rem;color:#172337}pre{background:#edf2f8;padding:1rem;overflow:auto}code{font-family:ui-monospace,monospace}th,td{text-align:left;padding:.4rem .8rem;border-bottom:1px solid #ccd7e6}</style>
+<main>
+<h1>Punto 12 · Carga de datos en seguimiento docente</h1>
+<p>Los listados accedían al resultado por cada intento y cargaban una colección de respuestas por cada ronda seleccionada. El seguimiento ahora consulta en bloque y reutiliza <code>resumir</code>, el cálculo oficial de diagnóstico.</p>
+<pre>Listado → filtrar y paginar estudiantes
+          → diagnósticos y rondas de los propietarios seleccionados
+          → respuestas de diagnóstico del conjunto + conteos agrupados
+          → cálculo oficial → DTO
+
+Detalle → diagnóstico y rondas del estudiante → un conteo agrupado</pre>
+<pre><code>select p.id as id, count(index(r)) as respondidas
+from PracticaFortalecimiento p join p.respuestas r
+where p.id in :ids group by p.id</code></pre>
+<p>El resumen conserva todos los diagnósticos completados. El listado usa el diagnóstico completado y la ronda más recientes de cada estudiante. Los informes HTML y PDF conservan el conjunto completo. El selector consulta solo ID, nombre y correo. Las relaciones siguen siendo <code>LAZY</code> y la paginación se aplica antes de cargar los datos relacionados.</p>
+<h2>Medición reproducible</h2>
+<p>La misma prueba se ejecutó con las clases del punto 9 y con la implementación nueva. Cada ejecución usó H2 en memoria con seis estudiantes, seis diagnósticos completados y 24 rondas. Se vació el contexto de persistencia antes de cada medición y se contó <code>getPrepareStatementCount()</code> de Hibernate, excluyendo la carga de datos de prueba.</p>
+<table>
+<thead><tr><th>Operación</th><th>Antes</th><th>Después</th></tr></thead>
+<tbody>
+<tr><td>Resumen docente</td><td>21</td><td>5</td></tr>
+<tr><td>Listado completo utilizado por el informe general</td><td>21</td><td>6</td></tr>
+<tr><td>Detalle de un estudiante con cuatro rondas</td><td>9</td><td>6</td></tr>
+</tbody></table>
+<p>Registros en <code>target/punto12-consultas-antes.log</code> y <code>target/punto1112-pruebas.log</code>. Las cifras son recuentos de sentencias de esta muestra. La suite completó 49 pruebas, incluidas las 46 de referencia.</p>
+<h2>Compatibilidad y rúbrica</h2>
+<p>Se usaron JPQL, Criteria, <code>Pageable</code> y operaciones de texto compartidas por ambos motores. Las consultas se probaron en H2. La ejecución contra un servidor PostgreSQL queda pendiente.</p>
+<p>La consulta agrupada, la reutilización del cálculo oficial y las pruebas de equivalencia respaldan la eficiencia de acceso a datos y la conservación de resultados históricos.</p>
+</main>
+</html>

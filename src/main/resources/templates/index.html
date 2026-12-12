@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Misión IA · Protocolo Despertar</title>
+    <meta name="description" content="Misión IA · Protocolo Despertar es un laboratorio educativo para desarrollar el pensamiento crítico frente a la inteligencia artificial.">
+    <link rel="icon" type="image/png" href="/img/eva3/favicon-eva3.png">
+    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="/css/portada-eva3.css">
+    <script>
+        window.addEventListener("pagehide", evento => {
+            if (evento.persisted) {
+                document.querySelector(".inicio-cabecera").style.visibility = "hidden";
+            }
+        });
+        window.addEventListener("pageshow", evento => {
+            if (evento.persisted) {
+                window.location.reload();
+            }
+        });
+    </script>
+</head>
+<body class="portada-eva3">
+    <main>
+        <div class="despertar-escena">
+            <img class="despertar-fondo" src="/img/eva3/portada-criogenica.webp"
+                 width="1672" height="941" alt="" fetchpriority="high">
+
+            <header class="inicio-cabecera despertar-cabecera">
+                <a class="despertar-marca" href="/" aria-label="Misión IA, inicio">
+                    <span class="despertar-emblema" aria-hidden="true"></span>
+                    Misión IA
+                </a>
+                <nav class="despertar-accesos" aria-label="Acceso a Misión IA">
+                    <a href="/login" th:unless="${autenticado}">Iniciar sesión</a>
+                    <a class="despertar-registro" href="/registro" th:unless="${autenticado}">Registrarse</a>
+                    <a href="/admin/desafios" th:if="${docente}">Panel docente</a>
+                    <th:block th:if="${autenticado}">
+                        <div th:replace="~{sesion :: cierre(false)}"></div>
+                    </th:block>
+                </nav>
+            </header>
+
+            <section class="despertar-mision" aria-labelledby="titulo-portada">
+                <div class="despertar-titulo">
+                    <h1 id="titulo-portada">Misión IA</h1>
+                    <p class="despertar-subtitulo">Protocolo Despertar</p>
+                </div>
+
+                <div class="despertar-guia">
+                    <img class="despertar-nia" src="/img/eva3/nia-optimizada.webp" alt="NIA, asistente virtual de Misión IA">
+                    <button type="button" id="escucharPresentacionNia" aria-label="Escuchar a NIA" hidden>
+                        <span aria-hidden="true">&#x1F50A;</span>
+                        <span class="despertar-voz-texto">Escuchar a NIA</span>
+                    </button>
+                </div>
+
+                <a class="despertar-iniciar" href="/sesion">
+                    Iniciar protocolo <span aria-hidden="true">→</span>
+                </a>
+            </section>
+        </div>
+    </main>
+
+    <script src="/js/nia-voz.js"></script>
+    <script>
+        if ("speechSynthesis" in window) {
+            const botonPresentacion = document.getElementById("escucharPresentacionNia");
+            botonPresentacion.addEventListener("click", () => {
+                hablarNia("Hola, soy NIA. Te doy la bienvenida a Misión IA, Protocolo Despertar. Te acompañaré durante el diagnóstico. Selecciona Iniciar protocolo para comenzar.");
+            });
+            botonPresentacion.hidden = false;
+        }
+    </script>
+</body>
+</html>

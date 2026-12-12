@@ -1,0 +1,205 @@
+[
+  {
+    "name": "01-portada",
+    "path": "/",
+    "final": "/",
+    "scores": {
+      "performance": 86,
+      "accessibility": 100,
+      "best-practices": 96,
+      "seo": 83
+    },
+    "responsive": [
+      {
+        "width": 320,
+        "overflow": 0
+      },
+      {
+        "width": 375,
+        "overflow": 0
+      },
+      {
+        "width": 768,
+        "overflow": 0
+      },
+      {
+        "width": 1366,
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "name": "02-login",
+    "path": "/login",
+    "final": "/login",
+    "scores": {
+      "performance": 100,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 82
+    },
+    "responsive": [
+      {
+        "width": 320,
+        "overflow": 0
+      },
+      {
+        "width": 375,
+        "overflow": 0
+      },
+      {
+        "width": 768,
+        "overflow": 0
+      },
+      {
+        "width": 1366,
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "name": "03-campus",
+    "path": "/ruta?vista=campus",
+    "final": "/ruta?vista=campus",
+    "scores": {
+      "performance": 75,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 91
+    },
+    "responsive": [
+      {
+        "width": 320,
+        "overflow": 0
+      },
+      {
+        "width": 375,
+        "overflow": 0
+      },
+      {
+        "width": 768,
+        "overflow": 0
+      },
+      {
+        "width": 1366,
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "name": "04-diagnostico",
+    "path": "/diagnostico",
+    "final": "/diagnostico?intento=97569914-1aad-4bb0-a5c1-340b4aa28a6f",
+    "scores": {
+      "performance": 70,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 91
+    },
+    "responsive": [
+      {
+        "width": 320,
+        "overflow": 0
+      },
+      {
+        "width": 375,
+        "overflow": 0
+      },
+      {
+        "width": 768,
+        "overflow": 0
+      },
+      {
+        "width": 1366,
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "name": "05-resultados",
+    "path": "/perfil?diagnostico=97569914-1aad-4bb0-a5c1-340b4aa28a6f",
+    "final": "/perfil?diagnostico=97569914-1aad-4bb0-a5c1-340b4aa28a6f",
+    "scores": {
+      "performance": 75,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 91
+    },
+    "responsive": [
+      {
+        "width": 320,
+        "overflow": 0
+      },
+      {
+        "width": 375,
+        "overflow": 0
+      },
+      {
+        "width": 768,
+        "overflow": 0
+      },
+      {
+        "width": 1366,
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "name": "06-biblioteca",
+    "path": "/biblioteca",
+    "final": "/biblioteca",
+    "scores": {
+      "performance": 100,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 90
+    },
+    "responsive": [
+      {
+        "width": 320,
+        "overflow": 0
+      },
+      {
+        "width": 375,
+        "overflow": 0
+      },
+      {
+        "width": 768,
+        "overflow": 0
+      },
+      {
+        "width": 1366,
+        "overflow": 0
+      }
+    ]
+  },
+  {
+    "name": "07-panel-docente",
+    "path": "/admin/resumen",
+    "final": "/admin/resumen",
+    "scores": {
+      "performance": 100,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 90
+    },
+    "responsive": [
+      {
+        "width": 320,
+        "overflow": 0
+      },
+      {
+        "width": 375,
+        "overflow": 0
+      },
+      {
+        "width": 768,
+        "overflow": 0
+      },
+      {
+        "width": 1366,
+        "overflow": 0
+      }
+    ]
+  }
+]

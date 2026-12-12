@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resultado individual | Misión IA</title>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/docente-eva3.css">
+<link rel="stylesheet" href="/css/seguimiento-docente.css">
+
+</head>
+<body class="pagina-docente pagina-seguimiento">
+<aside th:replace="~{admin/menu :: menu('resultados')}"></aside>
+<main class="admin-layout">
+    <header class="admin-cabecera">
+        <div><h1 th:text="${detalle.estudiante.nombre}"></h1><p th:text="${detalle.estudiante.correo}"></p></div>
+        <nav class="admin-acciones" aria-label="Resultado individual">
+            <a class="docente-boton" href="/admin/resultados">Volver a resultados</a>
+            <a class="docente-boton" th:href="@{/admin/informes(estudiante=${detalle.estudiante.id})}">Informes del estudiante</a>
+        </nav>
+    </header>
+    <section class="admin-panel seguimiento-panel">
+        <h2>Diagnóstico</h2>
+        <p th:if="${detalle.diagnostico == null}">Sin diagnóstico completado.</p>
+        <div th:if="${detalle.diagnostico != null}">
+            <p th:text="|${detalle.diagnostico.respuestasCorrectas} aciertos de ${detalle.respuestas.size()} · ${detalle.estudiante.diagnostico} %|"></p>
+            <ul class="seguimiento-habilidades">
+                <li th:each="h : ${detalle.diagnostico.indicadores}">
+                    <span th:text="${h.nombre}"></span>
+                    <strong th:text="${h.porcentaje == null} ? 'Sin evidencia' : |${h.porcentaje} %|"></strong>
+                    <progress th:if="${h.porcentaje != null}" max="100" th:value="${h.porcentaje}" th:aria-label="${h.nombre}"></progress>
+                </li>
+            </ul>
+            <h3>Respuestas guardadas</h3>
+            <div class="admin-tabla-contenedor" tabindex="0" role="region" aria-label="Respuestas del diagnóstico">
+                <table class="admin-tabla seguimiento-tabla">
+                    <thead><tr><th>Misión</th><th>Alternativa elegida</th><th>Resultado</th></tr></thead>
+                    <tbody><tr th:each="r : ${detalle.respuestas}">
+                        <th scope="row" th:text="|${r.orden} ${r.titulo}|"></th>
+                        <td th:text="${r.alternativa}"></td><td th:text="${r.correcta} ? 'Correcta' : 'Incorrecta'"></td>
+                    </tr></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+    <section class="admin-panel seguimiento-panel">
+        <h2>Fortalecimiento</h2>
+        <p th:if="${detalle.practicas.isEmpty()}">Sin prácticas registradas.</p>
+        <div th:unless="${detalle.practicas.isEmpty()}" class="admin-tabla-contenedor" tabindex="0" role="region" aria-label="Prácticas registradas">
+            <table class="admin-tabla seguimiento-tabla">
+                <thead><tr><th>Habilidad</th><th>Ronda</th><th>Actividades</th><th>Puntaje</th><th>Estado</th></tr></thead>
+                <tbody><tr th:each="p : ${detalle.practicas}">
+                    <th scope="row" th:text="${p.habilidad}"></th><td th:text="${p.ronda}"></td>
+                    <td th:text="|${p.respondidas} / ${p.total}|"></td><td th:text="|${p.puntaje} / ${p.maximo}|"></td>
+                    <td th:text="${p.completa} ? 'Completado' : 'En curso'"></td>
+                </tr></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

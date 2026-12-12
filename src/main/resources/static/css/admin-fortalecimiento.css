@@ -1,0 +1,74 @@
+.admin-actividades h2,
+.admin-actividades .banco-consigna,
+.admin-actividades #vistaPrevia p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.banco-filtros,
+.banco-datos {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.banco-filtros {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+    align-items: end;
+    padding: 12px;
+}
+
+.banco-actividades-lista {
+    display: grid;
+    gap: 8px;
+    margin: 10px 0;
+    padding: 0;
+    list-style: none;
+}
+
+.banco-actividad {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px;
+}
+
+.banco-actividad h2 {
+    font-size: 1rem;
+    line-height: 1.4;
+    margin-bottom: 6px;
+}
+
+.banco-opciones:not([hidden]) {
+    display: grid;
+    gap: 9px;
+}
+
+.admin-actividades [hidden] { display: none; }
+
+.banco-borrador,
+.banco-datos-previa { margin-block: 12px; }
+
+.banco-consigna,
+.banco-opciones-previa li { white-space: pre-wrap; }
+
+.banco-opciones-previa {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+}
+
+#vistaPrevia summary { cursor: pointer; }
+
+#vistaPrevia details p { margin-top: 8px; }
+
+@media (max-width: 880px) {
+    .banco-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .banco-filtros .admin-acciones { grid-column: 1 / -1; }
+}
+
+@media (max-width: 620px) {
+    .banco-datos,
+    .banco-actividad { grid-template-columns: minmax(0, 1fr); }
+}

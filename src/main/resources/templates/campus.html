@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Campus educativo | Misión IA</title>
+    <link rel="preload" as="image" href="/img/eva3/campus-tecnologico-movil.webp" media="(width <= 768px)" fetchpriority="high">
+    <link rel="preload" as="image" href="/img/eva3/campus-tecnologico.webp" media="(width > 768px)" fetchpriority="high">
+    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="/css/campus-eva3.css">
+    <script src="/js/nia-voz.js" defer></script>
+    <script src="/js/campus.js" defer></script>
+</head>
+<body class="pagina-campus">
+    <header class="campus-cabecera">
+        <p class="campus-marca">Misión IA <span>Protocolo Despertar</span></p>
+        <nav class="campus-cuenta" aria-label="Cuenta del estudiante">
+            <span class="campus-estudiante" th:text="${estudiante}"></span>
+            <a class="btn-primary" th:href="@{/perfil(diagnostico=${diagnosticoId})}">Mi perfil</a>
+            <div th:replace="~{sesion :: cierre(true)}"></div>
+        </nav>
+    </header>
+    <main class="campus" aria-labelledby="tituloCampus">
+        <section class="campus-bienvenida">
+            <div>
+                <h1 id="tituloCampus">Campus educativo</h1>
+                <p th:text="|Te damos la bienvenida, ${estudiante}.|"></p>
+            </div>
+            <div class="campus-nia">
+                <div class="campus-dialogo">
+                    <strong>NIA</strong>
+                    <p id="campusMensaje" th:text="${practicaCompletada} ? 'Completaste tu práctica de fortalecimiento. Puedes revisar tus resultados o volver a tu ruta.' : (${practicaRealizada} ? 'Ya practicaste en Fortalecer. Vuelve a tu ruta para consultar tus actividades y seguir avanzando.' : (${diagnosticoId != null} ? 'Completaste el diagnóstico. Explora tus habilidades o continúa por tu ruta de fortalecimiento.' : 'Empieza por Diagnosticar. Tus ocho misiones nos ayudarán a preparar tu perfil y tu ruta personal.'))"></p>
+                </div>
+                <div class="campus-nia-retrato">
+                    <img src="/img/eva3/nia-optimizada.webp" alt="NIA, asistente virtual de Misión IA" width="95" height="122">
+                    <button id="campusEscuchar" type="button" aria-label="Escuchar a NIA" hidden>
+                        <span aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3zm13 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg>
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section aria-label="Zonas educativas">
+            <ul class="campus-zonas">
+                <li class="campus-zona" th:classappend="${diagnosticoId == null} ? 'campus-recomendada' : null">
+                    <svg class="campus-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a3 3 0 0 0-5-2 3 3 0 0 0-2 4 4 4 0 0 0 0 7 4 4 0 0 0 4 5 3 3 0 0 0 3-2m0-12a3 3 0 0 1 5-2 3 3 0 0 1 2 4 4 4 0 0 1 0 7 4 4 0 0 1-4 5 3 3 0 0 1-3-2V5m-5 6h2m6 0h2"/></svg>
+                    <h2>Diagnosticar</h2>
+                    <p>Mis desafíos</p>
+                    <a class="btn-primary" href="/diagnostico" id="campusAccionDiagnostico"
+                       th:href="${diagnosticoPendienteId == null} ? @{/diagnostico} : @{/diagnostico(intento=${diagnosticoPendienteId})}"
+                       th:text="${diagnosticoPendienteId != null} ? 'CONTINUAR' : (${diagnosticoId == null} ? 'COMENZAR' : 'REPETIR')">COMENZAR</a>
+                </li>
+                <li class="campus-zona" th:classappend="${diagnosticoId != null and !practicaCompletada} ? 'campus-recomendada' : null">
+                    <svg class="campus-icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="13" r="8"/><circle cx="11" cy="13" r="4"/><path d="m11 13 9-9m0 0v4m0-4h-4"/></svg>
+                    <h2>Fortalecer</h2><p>Mi ruta personal</p>
+                    <a class="btn-primary" th:if="${diagnosticoId != null}" th:href="@{/ruta(diagnostico=${diagnosticoId})}">Ver mi ruta</a>
+                    <span class="campus-estado campus-requisito" th:if="${diagnosticoId == null}">
+                        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                        <span>Completa el diagnóstico para abrir tu ruta.</span>
+                    </span>
+                </li>
+                <li class="campus-zona">
+                    <svg class="campus-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C9 3 5 3 3 4v14c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v14"/></svg>
+                    <h2>Biblioteca digital</h2><p>Material educativo</p>
+                    <a class="btn-primary" th:if="${@environment.matchesProfiles('biblioteca')}" th:href="@{/biblioteca}">Abrir biblioteca</a>
+                    <span class="campus-estado" th:unless="${@environment.matchesProfiles('biblioteca')}">En desarrollo</span>
+                </li>
+                <li class="campus-zona">
+                    <svg class="campus-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 16v-4m4 4V8m4 8V5"/></svg>
+                    <h2>Resultados</h2><p>Mi perfil inicial</p>
+                    <a class="btn-primary" id="campusAccionResultados" th:if="${diagnosticoId != null}"
+                       th:href="@{/perfil(diagnostico=${diagnosticoId})}">VER RESULTADOS</a>
+                    <button class="btn-primary" id="campusAccionResultados" type="button" disabled
+                            aria-describedby="campusRequisitoResultados"
+                            th:if="${diagnosticoId == null}">VER RESULTADOS</button>
+                    <span class="campus-estado campus-requisito" id="campusRequisitoResultados"
+                          th:classappend="${diagnosticoId != null} ? 'campus-requisito-reservado' : null">
+                        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                        <span>Completa el diagnóstico para ver tus resultados.</span>
+                    </span>
+                </li>
+            </ul>
+        </section>
+
+        <nav class="campus-perfil" aria-label="Resultados del estudiante">
+            <a class="btn-primary" th:href="@{/perfil(diagnostico=${diagnosticoId})} + '#tituloHabilidades'">Mis habilidades</a>
+            <a class="btn-primary" th:href="@{/perfil(vista='guardianes',diagnostico=${diagnosticoId})}">Mis guardianes</a>
+            <a class="btn-primary" th:href="@{/perfil(vista='logros',diagnostico=${diagnosticoId})}">Mis logros</a>
+            <p th:if="${diagnosticoId == null}">Completa el diagnóstico para ver tus primeros resultados.</p>
+        </nav>
+    </main>
+</body>
+</html>

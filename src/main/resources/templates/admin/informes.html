@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Informes | Misión IA</title>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/docente-eva3.css">
+<link rel="stylesheet" href="/css/seguimiento-docente.css">
+
+</head>
+<body class="pagina-docente pagina-seguimiento">
+<aside th:replace="~{admin/menu :: menu('informes')}"></aside>
+<main class="admin-layout">
+    <header class="admin-cabecera"><h1>Informes</h1></header>
+    <form class="admin-panel docente-filtros" method="get" action="/admin/informes" th:unless="${estudiantes.isEmpty()}">
+        <label>Estudiante
+            <select name="estudiante" required>
+                <option value="">Selecciona un estudiante</option>
+                <option th:each="e : ${estudiantes}" th:value="${e.id}" th:text="|${e.nombre} · ${e.correo}|" th:selected="${seleccion == e.id}"></option>
+            </select>
+        </label>
+        <button class="docente-boton docente-principal" type="submit">Aplicar</button>
+    </form>
+    <p th:if="${seleccion == null}">Selecciona un estudiante para habilitar sus informes individuales.</p>
+    <section class="admin-panel seguimiento-panel seguimiento-informe">
+        <div><h2>Informe individual de diagnóstico</h2><p>Resultados y habilidades del estudiante.</p></div>
+        <div class="admin-acciones" th:if="${seleccion != null}">
+            <a class="docente-boton" th:href="@{/admin/informes/diagnostico(estudiante=${seleccion})}">Ver</a>
+            <a class="docente-boton" th:href="@{/admin/informes/diagnostico/pdf(estudiante=${seleccion})}">Descargar PDF</a>
+            <a class="docente-boton" th:href="@{/admin/informes/diagnostico(imprimir=true,estudiante=${seleccion})}">Imprimir</a>
+        </div>
+    </section>
+    <section class="admin-panel seguimiento-panel seguimiento-informe">
+        <div><h2>Informe de fortalecimiento</h2><p>Actividades realizadas y puntajes.</p></div>
+        <div class="admin-acciones" th:if="${seleccion != null}">
+            <a class="docente-boton" th:href="@{/admin/informes/fortalecimiento(estudiante=${seleccion})}">Ver</a>
+            <a class="docente-boton" th:href="@{/admin/informes/fortalecimiento/pdf(estudiante=${seleccion})}">Descargar PDF</a>
+            <a class="docente-boton" th:href="@{/admin/informes/fortalecimiento(imprimir=true,estudiante=${seleccion})}">Imprimir</a>
+        </div>
+    </section>
+    <section class="admin-panel seguimiento-panel seguimiento-informe">
+        <div><h2>Informe general de estudiantes</h2><p>Resumen de diagnósticos y prácticas registrados.</p></div>
+        <div class="admin-acciones">
+            <a class="docente-boton" th:href="@{/admin/informes/general}">Ver</a>
+            <a class="docente-boton" th:href="@{/admin/informes/general/pdf}">Descargar PDF</a>
+            <a class="docente-boton" th:href="@{/admin/informes/general(imprimir=true)}">Imprimir</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

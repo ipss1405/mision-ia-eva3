@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ruta personalizada | Misión IA</title>
+    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="/css/fortalecimiento.css">
+    <script src="/js/nia-voz.js" defer></script>
+    <script src="/js/perfil-datos.js" defer></script>
+    <script src="/js/ruta.js" defer></script>
+</head>
+<body class="pagina-ruta">
+    <main class="perfil-layout ruta-layout" aria-labelledby="tituloRuta">
+        <header class="perfil-cabecera ruta-cabecera">
+            <div class="cabecera-navegacion">
+                <a class="enlace-inicio" href="/">← Inicio</a>
+                <div th:replace="~{sesion :: cierre(true)}"></div>
+                <p class="eyebrow">Misión IA · Fortalecimiento</p>
+            </div>
+            <h1 id="tituloRuta">Tu ruta personalizada</h1>
+            <p>Elige cómo practicar a partir de tu diagnóstico, con NIA como guía.</p>
+        </header>
+
+        <section class="perfil-panel perfil-sin-resultados" id="rutaSinResultados" aria-labelledby="tituloRutaSinResultados">
+            <h2 id="tituloRutaSinResultados">Aún necesitamos conocer tu perfil antes de preparar una ruta.</h2>
+            <a class="btn-primary" href="/diagnostico">Realizar diagnóstico</a>
+        </section>
+
+        <div class="ruta-contenido" id="rutaResultados" hidden>
+            <section class="perfil-panel ruta-recorrido" aria-labelledby="rutaPrioridad">
+                <p class="eyebrow" id="rutaTipo">Prioridad detectada</p>
+                <h2 id="rutaPrioridad"></h2>
+                <dl class="ruta-lecturas">
+                    <div>
+                        <dt>Aciertos generales del diagnóstico</dt>
+                        <dd id="rutaResultadoGeneral"></dd>
+                    </div>
+                    <div>
+                        <dt>Indicador de esta habilidad</dt>
+                        <dd id="rutaIndicador"></dd>
+                    </div>
+                </dl>
+                <p class="ruta-lectura-nota">El indicador usa solo los puntos de las preguntas que evalúan esta habilidad.</p>
+                <section class="ruta-orientacion" id="rutaOrientacion" aria-labelledby="tituloRutaOrientacion" hidden>
+                    <h3 id="tituloRutaOrientacion">¿Qué debes fortalecer?</h3>
+                    <p id="rutaDescripcionHabilidad"></p>
+                </section>
+                <a class="btn-primary perfil-ruta" id="rutaComenzarFortalecimiento" href="/fortalecimiento" hidden>Comenzar fortalecimiento</a>
+                <details class="ruta-consejos">
+                    <summary>Consejos para mejorar</summary>
+                    <ol class="ruta-recomendaciones" id="rutaRecomendaciones" role="list" aria-label="Recomendaciones de práctica"></ol>
+                </details>
+            </section>
+
+            <div class="perfil-lateral">
+                <section class="perfil-panel perfil-nia ruta-nia" aria-labelledby="tituloNiaRuta">
+                    <div>
+                        <h2 id="tituloNiaRuta">Tu ruta con NIA</h2>
+                        <p id="rutaMensajeNia"></p>
+                        <p id="rutaGuiaNia">Puedes aplicar estas sugerencias por tu cuenta en tus estudios o en situaciones cotidianas.</p>
+                        <button class="perfil-voz" id="rutaEscucharNia" type="button" hidden>
+                            <span aria-hidden="true">🔊&nbsp;</span> Escuchar a NIA
+                        </button>
+                    </div>
+                    <img src="/img/nia-pensando.png" alt="NIA, asistente virtual de Misión IA">
+                </section>
+
+                <section class="perfil-panel ruta-resumen" aria-labelledby="tituloResumenRuta">
+                    <h2 id="tituloResumenRuta">Resumen del perfil</h2>
+                    <dl>
+                        <div><dt>Fortaleza inicial</dt><dd id="rutaFortaleza"></dd></div>
+                        <div><dt>Prioridad de fortalecimiento</dt><dd id="rutaPrioridadResumen"></dd></div>
+                    </dl>
+                    <a class="perfil-revisar" href="/perfil">← Volver a mi perfil</a>
+                </section>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

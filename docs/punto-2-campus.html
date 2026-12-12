@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Misión IA EVA 3 · Punto 2</title>
+<style>
+body { margin: 2rem auto; padding: 0 1rem; max-width: 66rem; color: #18212f; background: #f8fafc; font: 1rem/1.55 system-ui, sans-serif; }
+h1, h2 { line-height: 1.2; }
+section { margin-block: 2rem; }
+pre { overflow: auto; padding: 1rem; background: #142033; color: #f3f6fa; border-radius: .4rem; }
+summary { cursor: pointer; font-weight: 650; padding-block: .4rem; }
+table { width: 100%; border-collapse: collapse; background: white; }
+th, td { text-align: left; padding: .6rem; border-bottom: 1px solid #dce3ec; }
+</style>
+</head>
+<body>
+<main>
+<h1>Misión IA EVA 3 · Punto 2 de 36</h1>
+<p>Separación de Controller, Service y Repository</p>
+<section>
+<h2>Flujo actual</h2>
+
+<pre>CampusController
+├── UsuarioRepository
+├── IntentoDiagnosticoRepository
+└── PracticaFortalecimientoRepository</pre>
+<p>Ahora el controlador usa el correo del estudiante autenticado, carga el modelo y devuelve la vista. CampusService coordina la lectura en una transacción de solo lectura. Los servicios de dominio reutilizan las consultas y conservan sus filtros por propietario.</p>
+<pre>CampusController
+└── CampusService → ResumenCampus → CampusController
+    ├── UsuarioService → UsuarioRepository
+    ├── IntentoDiagnosticoService → IntentoDiagnosticoRepository
+    └── FortalecimientoService → PracticaFortalecimientoRepository</pre>
+<p>La ruta <code>GET /ruta?vista=campus</code> entrega <code>estudiante</code>, <code>diagnosticoId</code>, <code>practicaRealizada</code> y <code>practicaCompletada</code> a la plantilla existente. El diagnóstico de referencia es el último completado. Cualquier ronda con respuestas cuenta como práctica realizada y la finalización depende de la última ronda.</p>
+</section>
+<section>
+<h2>Fragmentos de implementación</h2>
+<details><summary>CampusController.java antes del cambio</summary><pre><code>package cl.ipss.misionia.controller;
+
+import java.security.Principal;
+
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+
+import cl.ipss.misionia.entity.IntentoDiagnostico;
+import cl.ipss.misionia.repository.IntentoDiagnosticoRepository;
+import cl.ipss.misionia.repository.PracticaFortalecimientoRepository;
+import cl.ipss.misionia.repository.UsuarioRepository;
+
+@Controller
+public class CampusController {
+    private final UsuarioRepository usuarios;
+    private final IntentoDiagnosticoRepository intentos;
+    private final PracticaFortalecimientoRepository practicas;
+
+    public CampusController(UsuarioRepository usuarios, IntentoDiagnosticoRepository intentos,
+            PracticaFortalecimientoRepository practicas) {
+        this.usuarios = usuarios;
+        this.intentos = intentos;
+        this.practicas = practicas;
+    }
+
+    // Comparte la ruta que Spring Security ya reserva al rol ESTUDIANTE.
+    @GetMapping(value = &quot;/ruta&quot;, params = &quot;vista=campus&quot;)
+    public String campus(Principal estudiante, Model model) {
+        var correo = estudiante.getName();
+        var diagnostico = intentos.findFirstByPropietarioCorreoAndCompletadoTrueOrderByFechaFinDesc(correo)
+                .map(IntentoDiagnostico::getId);
+
+        model.addAttribute(&quot;estudiante&quot;, usuarios.buscarNombrePorCorreo(correo).orElse(&quot;Explorador&quot;));
+        model.addAttribute(&quot;diagnosticoId&quot;, diagnostico.orElse(null));
+        model.addAttribute(&quot;practicaRealizada&quot;, diagnostico
+                .map(id -&gt; practicas.existsByDiagnosticoIdAndPropietarioCorreoAndRespuestasIsNotEmpty(id, correo))
+                .orElse(false));
+        model.addAttribute(&quot;practicaCompletada&quot;, diagnostico
+                .flatMap(id -&gt; practicas.findFirstByDiagnosticoIdAndPropietarioCorreoOrderByRondaDesc(id, correo))
+                .map(practica -&gt; practica.estaCompletada())
+                .orElse(false));
+        return &quot;campus&quot;;
+    }
+}</code></pre></details>
+<details open><summary>CampusController.java corregido</summary><pre><code>package cl.ipss.misionia.controller;
+
+import java.security.Principal;
+
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+
+import cl.ipss.misionia.service.CampusService;
+
+@Controller
+public class CampusController {
+    private final CampusService campusService;
+
+    public CampusController(CampusService campusService) {
+        this.campusService = campusService;
+    }
+
+    // Comparte la ruta que Spring Security ya reserva al rol ESTUDIANTE.
+    @GetMapping(value = &quot;/ruta&quot;, params = &quot;vista=campus&quot;)
+    public String campus(Principal estudiante, Model model) {
+        var resumen = campusService.consultar(estudiante.getName());
+        model.addAttribute(&quot;estudiante&quot;, resumen.estudiante());
+        model.addAttribute(&quot;diagnosticoId&quot;, resumen.diagnosticoId());
+        model.addAttribute(&quot;practicaRealizada&quot;, resumen.practicaRealizada());
+        model.addAttribute(&quot;practicaCompletada&quot;, resumen.practicaCompletada());
+        return &quot;campus&quot;;
+    }
+}</code></pre></details>
+<details><summary>CampusService.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class CampusService {
+    private final UsuarioService usuarios;
+    private final IntentoDiagnosticoService diagnosticos;
+    private final FortalecimientoService fortalecimiento;
+
+    public CampusService(UsuarioService usuarios, IntentoDiagnosticoService diagnosticos,
+            FortalecimientoService fortalecimiento) {
+        this.usuarios = usuarios;
+        this.diagnosticos = diagnosticos;
+        this.fortalecimiento = fortalecimiento;
+    }
+
+    @Transactional(readOnly = true)
+    public ResumenCampus consultar(String correo) {
+        var diagnostico = diagnosticos.buscarUltimoCompletadoId(correo);
+        var nombre = usuarios.buscarNombrePorCorreo(correo).orElse(&quot;Explorador&quot;);
+        var progreso = diagnostico.map(id -&gt; fortalecimiento.consultarProgreso(id, correo))
+                .orElse(new FortalecimientoService.Progreso(false, false));
+        return new ResumenCampus(nombre, diagnostico.orElse(null), progreso.realizada(), progreso.completada());
+    }
+}</code></pre></details>
+<details><summary>ResumenCampus.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import java.util.UUID;
+
+public record ResumenCampus(String estudiante, UUID diagnosticoId, boolean practicaRealizada,
+        boolean practicaCompletada) {}</code></pre></details>
+</section>
+<section>
+<h2>Pruebas automatizadas</h2>
+<p><strong>15 aprobadas en el ensayo del punto 2.</strong> Ocho pruebas de regresión y siete nuevas, sin fallos, errores ni omisiones. Las pruebas usaron H2 en memoria.</p>
+<table>
+<thead><tr><th scope="col">Caso nuevo</th><th scope="col">Resultado</th></tr></thead>
+<tbody>
+<tr><td>Sin diagnóstico y nombre de respaldo</td><td>Aprobado</td></tr>
+<tr><td>Selección del último diagnóstico completado con otro intento abierto</td><td>Aprobado</td></tr>
+<tr><td>Fortalecimiento pendiente con y sin respuestas</td><td>Aprobado</td></tr>
+<tr><td>Fortalecimiento completado</td><td>Aprobado</td></tr>
+<tr><td>Ronda anterior completada y última ronda en curso</td><td>Aprobado</td></tr>
+<tr><td>Aislamiento por propietario en el servicio y en la ruta autenticada</td><td>Aprobado</td></tr>
+<tr><td>Nueve controladores sin referencias directas a repositorios</td><td>Aprobado</td></tr>
+</tbody>
+</table>
+<details><summary>Resultados de Maven Surefire</summary><pre>[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 21.90 s -- in cl.ipss.misionia.MisionIaApplicationTests
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.628 s -- in cl.ipss.misionia.service.BancoFortalecimientoTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.918 s -- in cl.ipss.misionia.service.CampusServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.526 s -- in cl.ipss.misionia.service.FortalecimientoServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.720 s -- in cl.ipss.misionia.service.SeguridadDiagnosticoTest
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS</pre></details>
+<details><summary>Código de CampusServiceTest.java</summary><pre><code>package cl.ipss.misionia.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import jakarta.servlet.Filter;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import cl.ipss.misionia.entity.Habilidad;
+import cl.ipss.misionia.entity.IntentoDiagnostico;
+import cl.ipss.misionia.entity.PracticaFortalecimiento;
+import cl.ipss.misionia.entity.Rol;
+import cl.ipss.misionia.entity.Usuario;
+import cl.ipss.misionia.repository.IntentoDiagnosticoRepository;
+import cl.ipss.misionia.repository.PracticaFortalecimientoRepository;
+import cl.ipss.misionia.repository.UsuarioRepository;
+
+@SpringBootTest(properties = {
+    &quot;spring.datasource.url=jdbc:h2:mem:misionia-campus-test&quot;,
+    &quot;spring.jpa.hibernate.ddl-auto=create-drop&quot;,
+    &quot;spring.sql.init.mode=never&quot;,
+    &quot;MISIONIA_DOCENTE_CORREO=&quot;,
+    &quot;MISIONIA_DOCENTE_CLAVE=&quot;
+})
+class CampusServiceTest {
+    @Autowired CampusService campus;
+    @Autowired UsuarioRepository usuarios;
+    @Autowired IntentoDiagnosticoRepository intentos;
+    @Autowired PracticaFortalecimientoRepository practicas;
+    @Autowired WebApplicationContext web;
+    @Autowired Filter springSecurityFilterChain;
+
+    @Test
+    void estudianteSinDiagnosticoTieneValoresDeRespaldo() {
+        var estudiante = estudiante(&quot;Sin diagn&#243;stico&quot;);
+        assertEquals(new ResumenCampus(estudiante.getNombre(), null, false, false),
+                campus.consultar(estudiante.getCorreo()));
+        assertEquals(new ResumenCampus(&quot;Explorador&quot;, null, false, false),
+                campus.consultar(&quot;sin-registro@example.test&quot;));
+    }
+
+    @Test
+    void eligeElUltimoDiagnosticoCompletadoAunqueExistaUnIntentoAbierto() {
+        var estudiante = estudiante(&quot;Diagn&#243;stico completado&quot;);
+        var anterior = new IntentoDiagnostico(&quot;[]&quot;, estudiante);
+        anterior.completar(0, 0, 0, Map.of());
+        ReflectionTestUtils.setField(anterior, &quot;fechaFin&quot;, LocalDateTime.of(2025, 1, 1, 0, 0));
+        intentos.save(anterior);
+        var ultimo = diagnostico(estudiante);
+        intentos.save(new IntentoDiagnostico(&quot;[]&quot;, estudiante));
+        assertEquals(new ResumenCampus(estudiante.getNombre(), ultimo.getId(), false, false),
+                campus.consultar(estudiante.getCorreo()));
+    }
+
+    @Test
+    void fortalecimientoPendienteDistingueUnaRondaVaciaDeUnaConRespuestas() {
+        var estudiante = estudiante(&quot;Fortalecimiento pendiente&quot;);
+        var diagnostico = diagnostico(estudiante);
+        practica(estudiante, diagnostico, 1, 0);
+        assertEquals(new ResumenCampus(estudiante.getNombre(), diagnostico.getId(), false, false),
+                campus.consultar(estudiante.getCorreo()));
+        practica(estudiante, diagnostico, 2, 1);
+        assertEquals(new ResumenCampus(estudiante.getNombre(), diagnostico.getId(), true, false),
+                campus.consultar(estudiante.getCorreo()));
+    }
+
+    @Test
+    void fortalecimientoCompletadoMarcaAmbosIndicadores() {
+        var estudiante = estudiante(&quot;Fortalecimiento completado&quot;);
+        var diagnostico = diagnostico(estudiante);
+        practica(estudiante, diagnostico, 1, PracticaFortalecimiento.TOTAL_ACTIVIDADES);
+        assertEquals(new ResumenCampus(estudiante.getNombre(), diagnostico.getId(), true, true),
+                campus.consultar(estudiante.getCorreo()));
+    }
+
+    @Test
+    void rondaAnteriorCompletadaCuentaComoRealizadaConOtraRondaEnCurso() {
+        var estudiante = estudiante(&quot;Ronda en curso&quot;);
+        var diagnostico = diagnostico(estudiante);
+        practica(estudiante, diagnostico, 1, PracticaFortalecimiento.TOTAL_ACTIVIDADES);
+        practica(estudiante, diagnostico, 2, 0);
+        assertEquals(new ResumenCampus(estudiante.getNombre(), diagnostico.getId(), true, false),
+                campus.consultar(estudiante.getCorreo()));
+    }
+
+    @Test
+    void campusUsaElPropietarioAutenticadoYExcluyePracticasAjenas() throws Exception {
+        var estudiante = estudiante(&quot;Propietario&quot;);
+        var otro = estudiante(&quot;Otro estudiante&quot;);
+        var propio = diagnostico(estudiante);
+        var ajeno = diagnostico(otro);
+        practica(otro, ajeno, 1, PracticaFortalecimiento.TOTAL_ACTIVIDADES);
+        practica(otro, propio, 2, PracticaFortalecimiento.TOTAL_ACTIVIDADES);
+        assertEquals(new ResumenCampus(estudiante.getNombre(), propio.getId(), false, false),
+                campus.consultar(estudiante.getCorreo()));
+
+        var contexto = SecurityContextHolder.createEmptyContext();
+        contexto.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                estudiante.getCorreo(), null, AuthorityUtils.createAuthorityList(&quot;ROLE_ESTUDIANTE&quot;)));
+        var sesion = new MockHttpSession();
+        sesion.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, contexto);
+        MockMvcBuilders.webAppContextSetup(web).addFilters(springSecurityFilterChain).build()
+                .perform(get(&quot;/ruta&quot;).param(&quot;vista&quot;, &quot;campus&quot;).param(&quot;correo&quot;, otro.getCorreo())
+                        .param(&quot;diagnostico&quot;, ajeno.getId().toString()).session(sesion))
+                .andExpect(status().isOk()).andExpect(view().name(&quot;campus&quot;))
+                .andExpect(model().attribute(&quot;estudiante&quot;, estudiante.getNombre()))
+                .andExpect(model().attribute(&quot;diagnosticoId&quot;, propio.getId()))
+                .andExpect(model().attribute(&quot;practicaRealizada&quot;, false))
+                .andExpect(model().attribute(&quot;practicaCompletada&quot;, false));
+    }
+
+    @Test
+    void losNueveControladoresNoReferencianRepositorios() throws Exception {
+        var paquete = Path.of(&quot;src/main/java/cl/ipss/misionia/controller&quot;);
+        List&lt;Path&gt; controladores;
+        try (var archivos = Files.walk(paquete)) {
+            controladores = archivos.filter(path -&gt; path.toString().endsWith(&quot;Controller.java&quot;)).toList();
+        }
+        assertEquals(9, controladores.size());
+        for (var controlador : controladores) {
+            assertFalse(Files.readString(controlador).contains(&quot;cl.ipss.misionia.repository&quot;),
+                    controlador.toString());
+        }
+    }
+
+    private Usuario estudiante(String nombre) {
+        return usuarios.save(new Usuario(nombre, UUID.randomUUID() + &quot;@example.test&quot;, &quot;sin-login&quot;, Rol.ESTUDIANTE));
+    }
+
+    private IntentoDiagnostico diagnostico(Usuario propietario) {
+        var intento = new IntentoDiagnostico(&quot;[]&quot;, propietario);
+        intento.completar(0, 0, 0, Map.of());
+        return intentos.save(intento);
+    }
+
+    private void practica(Usuario propietario, IntentoDiagnostico diagnostico, int ronda, int respuestas) {
+        var practica = new PracticaFortalecimiento(propietario, diagnostico,
+                Habilidad.RAZONAMIENTO_LOGICO, 0, PracticaFortalecimiento.Nivel.INICIAL, ronda, &quot;[]&quot;);
+        for (int i = 0; i &lt; respuestas; i++) {
+            practica.registrarRespuesta(&quot;A&quot;, true);
+        }
+        practicas.save(practica);
+    }
+}</code></pre></details>
+</section>
+<section>
+<h2>Comprobación histórica en una copia aislada</h2>
+<p>La instancia del puerto 8081 arrancó con el perfil <code>demo-local</code> y la H2 aislada del diagnóstico, con validación del esquema y sin inicialización SQL. El inicio y el acceso devolvieron HTTP 200. La ruta del campus sin sesión devolvió HTTP 302 hacia el acceso. El recorrido autenticado se verificó mediante MockMvc y queda disponible para la comprobación manual.</p>
+</section>
+</main>
+</body>
+</html>
